@@ -6,11 +6,12 @@
   "description": "Zero-install browser SQL practice bench (LEARN-200)",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/check-artifact.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/check-artifact.mjs && node scripts/check-standalone.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build:docs": "esbuild src/docs.ts --bundle --format=esm --minify --outfile=dist/docs.js && node scripts/build-pages.mjs"
+    "build:docs": "esbuild src/docs.ts --bundle --format=esm --minify --outfile=dist/docs.js && npm run build:page && node scripts/build-pages.mjs && node scripts/check-standalone.mjs --built",
+    "build:page": "SQL_WORKBENCH_TARGET=standalone vite build"
   },
   "dependencies": {
     "@sqlite.org/sqlite-wasm": "^3.53.4-build1"

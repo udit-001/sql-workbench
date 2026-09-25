@@ -15,10 +15,12 @@ if (!html.includes(devEntries)) throw new Error("index.html dev entries missing 
 html = html.replace(devEntries, prodEntries);
 writeFileSync("dist/index.html", html);
 
-// Standalone page: replace dev entry with released component.
+// Standalone page: the page bundle, which carries the dataset picker AND
+// the component (built from src/main.ts). NOT sql-workbench.js — that one
+// has no picker, and a page loading it shows an empty dropdown.
 let standalone = readFileSync("standalone.html", "utf8");
 const standaloneDevEntry = '<script type="module" src="/src/main.ts"></script>';
-const standaloneProdEntry = '<script type="module" src="./sql-workbench.js"></script>';
+const standaloneProdEntry = '<script type="module" src="./standalone.js"></script>';
 if (!standalone.includes(standaloneDevEntry)) throw new Error("standalone.html dev entry missing or drifted");
 standalone = standalone.replace(standaloneDevEntry, standaloneProdEntry);
 writeFileSync("dist/standalone.html", standalone);
