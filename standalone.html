@@ -81,6 +81,17 @@
         outline: 2px solid var(--page-accent);
         outline-offset: 1px;
       }
+      /* Set by main.ts when ?dataset= named something the loader refuses.
+         Its own line (flex-basis:100%) so a long message never squeezes
+         the bar or pushes the controls off a phone screen. */
+      header p#dataset-note {
+        flex: 1 0 100%;
+        font-size: 12px;
+        line-height: 1.4;
+        border-left: 2px solid var(--page-accent);
+        padding-left: 8px;
+      }
+      header p#dataset-note[hidden] { display: none; }
       sql-workbench {
         flex: 1;
         display: block;
@@ -92,6 +103,7 @@
     <header>
       <span class="name">sql-workbench</span>
       <select id="dataset-picker" aria-label="Load a sample dataset"></select>
+      <p id="dataset-note" role="status" hidden></p>
       <span class="spacer"></span>
       <a href="index.html">Docs</a>
       <a href="https://github.com/udit-001/sql-workbench">GitHub</a>

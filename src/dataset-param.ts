@@ -11,7 +11,7 @@
  * lies. Setting it here, in the gap between parse and define, is what makes
  * the attribute arrive in time.
  */
-import { resolveDatasetParam } from "./bench-kit/dataset-param";
+import { resolveDatasetParam } from "./bench-kit/fixture";
 
 const { slug, rejected } = resolveDatasetParam(location.search);
 
@@ -29,3 +29,8 @@ if (rejected !== null) {
 
 /** The slug this page booted with, for chrome that has to reflect it. */
 export const datasetParamSlug = slug;
+
+/** A present-but-refused ?dataset= value, or null. Exported so page chrome
+ *  can say so out loud; the console.warn above is a developer signal, and
+ *  the person who followed the link cannot see it. */
+export const datasetParamRejected = rejected;

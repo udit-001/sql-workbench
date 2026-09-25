@@ -16,9 +16,8 @@
 // on the spot. dataset-param has to land the ?dataset= attribute in the
 // gap between the DOM existing and the element being defined.
 import "./dataset-param";
-import { datasetParamSlug } from "./dataset-param";
+import { datasetParamRejected, datasetParamSlug } from "./dataset-param";
 import { SqlWorkbench } from "./sql-workbench";
-import { isDatasetSlug } from "./bench-kit/fixture";
 
 /** The bundled fixtures in teaching order, not alphabetical: a ladder from
  *  "your first query" to "real analysis", then a tier for "here is a schema
@@ -39,6 +38,21 @@ function wireDatasetPicker(): void {
   if (!bench) {
     console.warn("[standalone] #dataset-picker present but no <sql-workbench> — ignoring");
     return;
+  }
+
+  // A refused ?dataset= leaves the bench booted Empty while the URL claims
+  // a dataset, which reads as a broken page. ./dataset-param already
+  // console.warns; say it here too, where the visitor can see it. A missing
+  // file needs no note — that path already shows the bench's own error.
+  const note = document.getElementById("dataset-note");
+  if (note && datasetParamRejected !== null) {
+    // textContent, never innerHTML: the rejected value is whatever the link
+    // carried. Truncated so a long one cannot eat the bench's height.
+    const raw =
+      datasetParamRejected.length > 60 ? `${datasetParamRejected.slice(0, 60)}…` : datasetParamRejected;
+    note.textContent =
+      `Ignored ?dataset=${raw} — a dataset name is lowercase with hyphens, like "bookshop". Pick one from the dropdown.`;
+    note.hidden = false;
   }
 
   const placeholder = document.createElement("option");
@@ -71,8 +85,12 @@ function wireDatasetPicker(): void {
   }
 
   picker.addEventListener("change", () => {
+    // No allowlist check here, and deliberately so: every option value is
+    // either a slug from SAMPLES or one resolveDatasetParam already
+    // accepted, so picker.value can only ever be a slug. The untrusted
+    // surface is the query string, and it is filtered once, in
+    // resolveDatasetParam — not again on every click.
     const slug = picker.value;
-    if (!isDatasetSlug(slug)) return;
     // Set the attribute and the URL only once the switch has landed, so a
     // failed load leaves the picker and the URL describing what is actually
     // in the database.
@@ -80,6 +98,7 @@ function wireDatasetPicker(): void {
       .setDataset(slug)
       .then((id) => {
         bench.setAttribute("dataset", id);
+        if (note) note.hidden = true; // the URL is honest now
         const url = new URL(location.href);
         url.searchParams.set("dataset", id);
         history.replaceState(null, "", url);
