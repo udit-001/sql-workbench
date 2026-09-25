@@ -104,14 +104,49 @@ export interface DatasetRef {
   id: string;
 }
 
+/** What a page should do with the dataset named in its own query string. */
+export interface DatasetParamResult {
+  /** The slug to load, or null when there is nothing to load. */
+  slug: string | null;
+  /** A present-but-rejected value, for the caller to warn about. null
+   *  when nothing was rejected. */
+  rejected: string | null;
+}
+
+/** Read a dataset reference out of a page's own query string.
+ *
+ *  This is the only sanctioned way to take a dataset reference from
+ *  anonymous input, and it is where the allowlist lives: `?dataset=` wins
+ *  over the legacy `?fixture=`, and only the bare-slug form is accepted.
+ *  Anything else is refused rather than fetched — it is a host-owned
+ *  location, which belongs in an authored attribute, not a link someone
+ *  can send a reader. Rejection is reported rather than silent so the
+ *  caller can warn instead of quietly booting empty.
+ *
+ *  Kept next to `resolveDatasetRef` because the two must agree: what this
+ *  refuses is exactly what that would have fetched verbatim. */
+export function resolveDatasetParam(search: string): DatasetParamResult {
+  const params = new URLSearchParams(search);
+  const raw = params.get("dataset") ?? params.get("fixture");
+  if (!raw) return { slug: null, rejected: null };
+  if (!isDatasetSlug(raw)) return { slug: null, rejected: raw };
+  return { slug: raw, rejected: null };
+}
+
 /** True when a reference is the bare-slug form. The ONLY shape a public
  *  page may accept from a URL: it resolves to this origin's own
  *  `fixtures/<id>.json`. Host-owned locations (absolute URL, root-relative
  *  path) stay the embedding host's business — they arrive as an authored
  *  attribute, never as anonymous query-string input. A host-owned ref that
  *  is itself a slug is unaffected, so the check is safe to apply at any
- *  URL-reading surface. */
-export function isDatasetSlug(ref: string): boolean {
+ *  URL-reading surface.
+ *
+ *  Module-internal: callers that are reading a URL go through
+ *  `resolveDatasetParam`, which applies this rule and reports a rejection
+ *  the caller can act on. Nothing outside this module needs the bare
+ *  boolean, so exposing it would only invite a second, divergent copy of
+ *  the allowlist at some other URL-reading surface. */
+function isDatasetSlug(ref: string): boolean {
   return SLUG.test(ref);
 }
 

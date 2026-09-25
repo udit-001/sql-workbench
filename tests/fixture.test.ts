@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { FixtureError, parseFixture, resolveDatasetRef, fetchDataset, isDatasetSlug } from "../src/bench-kit/fixture";
+import { FixtureError, parseFixture, resolveDatasetParam, resolveDatasetRef, fetchDataset } from "../src/bench-kit/fixture";
 
 const VALID = {
   id: "ecommerce",
@@ -125,14 +125,38 @@ describe("dataset references", () => {
   });
 });
 
-describe("isDatasetSlug — the allowlist a public page may apply to ?dataset=", () => {
+describe("resolveDatasetParam — the only sanctioned way to read a dataset from a URL", () => {
+  const slugOf = (search: string) => resolveDatasetParam(search).slug;
+  const rejectedOf = (search: string) => resolveDatasetParam(search).rejected;
+
+  it("returns nothing when no dataset param is present", () => {
+    expect(resolveDatasetParam("")).toEqual({ slug: null, rejected: null });
+    expect(resolveDatasetParam("?mode=card&sql=SELECT%201")).toEqual({
+      slug: null,
+      rejected: null,
+    });
+  });
+
   it("accepts the bare-slug form", () => {
-    for (const ref of ["books", "ecommerce", "sql-101", "w3c2"]) {
-      expect(isDatasetSlug(ref)).toBe(true);
+    for (const slug of ["books", "ecommerce", "sql-101", "w3c2", "bookshop", "chinook"]) {
+      expect(slugOf(`?dataset=${slug}`), slug).toBe(slug);
     }
   });
 
-  it("rejects every host-owned location shape", () => {
+  it("accepts ?fixture= as the legacy alias, and prefers ?dataset=", () => {
+    expect(slugOf("?fixture=ecommerce")).toBe("ecommerce");
+    expect(slugOf("?dataset=chinook&fixture=bookshop")).toBe("chinook");
+  });
+
+  it("survives other params around it", () => {
+    expect(slugOf("?mode=card&dataset=chinook&sql=x")).toBe("chinook");
+  });
+
+  it("treats an empty value as nothing to load, not a rejection", () => {
+    expect(resolveDatasetParam("?dataset=")).toEqual({ slug: null, rejected: null });
+  });
+
+  it("rejects every host-owned location shape, and says what it rejected", () => {
     for (const ref of [
       "https://evil.example/payload.json",
       "//evil.example/payload.json",
@@ -142,17 +166,27 @@ describe("isDatasetSlug — the allowlist a public page may apply to ?dataset=",
       "Books",
       "books?x=1",
       "books/../etc",
-      "",
     ]) {
-      expect(isDatasetSlug(ref)).toBe(false);
+      expect(resolveDatasetParam(`?dataset=${encodeURIComponent(ref)}`), ref).toEqual({
+        slug: null,
+        rejected: ref,
+      });
     }
   });
 
-  it("never lets a rejected ref reach the verbatim-fetch branch", () => {
-    // The guard and the resolver must agree: anything isDatasetSlug
-    // refuses is exactly what resolveDatasetRef would fetch as-is.
-    for (const ref of ["https://evil.example/payload.json", "/api/books.json"]) {
-      expect(resolveDatasetRef(ref).url).toBe(ref);
+  it("rejects exactly what the resolver would have fetched verbatim", () => {
+    // The guard and the resolver must agree: a rejected value is precisely
+    // a value resolveDatasetRef would hand to fetch() as-is. If this ever
+    // fails, a public page is one ref away from fetching a hostile URL.
+    for (const ref of [
+      "https://evil.example/payload.json",
+      "/api/lesson-html/ws/datasets/books.json",
+      "datasets/books.json",
+      "Books",
+    ]) {
+      const search = `?dataset=${encodeURIComponent(ref)}`;
+      expect(rejectedOf(search), ref).toBe(ref);
+      expect(resolveDatasetRef(ref).url, ref).toBe(ref);
     }
   });
 });

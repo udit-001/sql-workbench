@@ -227,6 +227,14 @@ export interface WorkbenchHandle {
   dispose(): void;
 }
 
+/** The "try it" prefill for a table. Three call sites share this exact
+ *  shape — boot, a dataset switch, and clicking a table in the schema
+ *  panel — so it lives here once; changing the prefill is one edit, not
+ *  three that have to stay in step. */
+function starterQuery(table: string | undefined): string {
+  return table ? `SELECT *\nFROM ${table}\nLIMIT 10;` : "";
+}
+
 export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHandle {
   host.classList.add("bench");
   host.dataset.view = "query";
@@ -460,7 +468,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     }
     // Starter query over the new first table, matching the boot default.
     const tables = await loadSchema(engine);
-    editor.value = tables[0] ? `SELECT *\nFROM ${tables[0].name}\nLIMIT 10;` : "";
+    editor.value = starterQuery(tables[0]?.name);
     refreshHighlight();
     bench.markSeeded();
     if (problem) applyProblem(null);
@@ -730,7 +738,9 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   void (async () => {
   try {
     // Boot query precedence: explicit sql attr > dataset-derived > empty.
-    let starterQuery: string | null = opts.sql ?? null;
+    // Named prefill, not starterQuery, so the local does not shadow the
+    // starterQuery() helper this file shares across its three call sites.
+    let prefill: string | null = opts.sql ?? null;
 
     if (opts.dataset) {
       const fixture = await fetchDataset(opts.dataset); // throws plain-language FixtureError
@@ -738,7 +748,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       // host-owned URL reference the attribute value is a location, not an
       // id, and journaling a URL would make history unreadable.
       await loadDataset(fixture.id, fixture.title, [fixture.sql]);
-      starterQuery = null; // filled from the loaded schema below
+      prefill = null; // filled from the loaded schema below
     } else {
       await engine.load([]);
       await replayImports();
@@ -746,10 +756,10 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     }
 
     const tables = await loadSchema(engine);
-    if (!starterQuery && tables[0]) {
-      starterQuery = `SELECT *\nFROM ${tables[0].name}\nLIMIT 10;`;
+    if (!prefill) {
+      prefill = starterQuery(tables[0]?.name);
     }
-    editor.value = starterQuery ?? "";
+    editor.value = prefill;
     refreshHighlight();
 
     const journal = await journalPromise;
@@ -885,7 +895,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     // editor holds nothing of theirs. Silently overwriting a query they
     // were typing would destroy unjournalled work.
     if (!editor.value.trim()) {
-      editor.value = `SELECT *\nFROM ${selection.tableName}\nLIMIT 10;`;
+      editor.value = starterQuery(selection.tableName);
       caret = null;
       refreshHighlight();
     }
