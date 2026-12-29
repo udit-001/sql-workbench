@@ -72,13 +72,15 @@ export function createThemeController(
   let override: Override | null = opts.initialExplicit
     ? { theme: opts.initialExplicit, temporary: false }
     : null;
+  let lastHostTheme: Theme = sharedResolvedTheme();
 
   const media = window.matchMedia("(prefers-color-scheme:dark)");
   const current = (): Theme => override?.theme ?? sharedResolvedTheme();
 
   const onHostTheme = (theme?: Theme) => {
-    if (override && !override.temporary) return;
     const resolvedHostTheme = theme ?? sharedResolvedTheme();
+    lastHostTheme = resolvedHostTheme;
+    if (override && !override.temporary) return;
     if (override?.temporary && resolvedHostTheme === override.hostTheme) return;
     override = null;
     apply(resolvedHostTheme);
@@ -104,7 +106,7 @@ export function createThemeController(
     },
     set(theme: Theme, setOpts?: { temporary?: boolean }) {
       override = setOpts?.temporary
-        ? { theme, temporary: true, hostTheme: sharedResolvedTheme() }
+        ? { theme, temporary: true, hostTheme: lastHostTheme }
         : { theme, temporary: false };
       apply(theme);
       if (ownsSharedThemeKey()) {
@@ -113,8 +115,10 @@ export function createThemeController(
       }
     },
     followHost() {
+      const resolved = sharedResolvedTheme();
+      lastHostTheme = resolved;
       override = null;
-      apply(current());
+      apply(resolved);
     },
     dispose() {
       media.removeEventListener("change", onSystemChange);

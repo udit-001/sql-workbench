@@ -129,4 +129,17 @@ describe("createThemeController", () => {
     expect(applied).toEqual(["light", "dark", "dark", "light"]);
     controller.dispose();
   });
+
+  it("keeps a temporary toggle when the host re-sends the same message theme", () => {
+    const applied: Theme[] = [];
+    const controller = createThemeController((theme) => applied.push(theme));
+
+    messageListener?.({ data: { type: "theme", theme: "dark" } });
+    controller.set("light", { temporary: true });
+    messageListener?.({ data: { type: "theme", theme: "dark" } });
+
+    expect(controller.current).toBe("light");
+    expect(applied).toEqual(["light", "dark", "light"]);
+    controller.dispose();
+  });
 });
