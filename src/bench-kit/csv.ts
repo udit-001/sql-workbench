@@ -62,12 +62,14 @@ export function parseCsv(text: string, options: CsvParseOptions): ParsedCsv {
   const rawColumns = hasHeader ? records[0] : null;
   const rows = hasHeader ? records.slice(1) : records;
 
-  const seen = new Map<string, number>();
+  const used = new Set<string>();
   const columns = (rawColumns ?? []).map((name) => {
     const base = sanitizeColumnName(name);
-    const count = seen.get(base) ?? 0;
-    seen.set(base, count + 1);
-    return count === 0 ? base : `${base}_${count + 1}`;
+    let candidate = base;
+    let suffix = 2;
+    while (used.has(candidate)) candidate = `${base}_${suffix++}`;
+    used.add(candidate);
+    return candidate;
   });
   if (!hasHeader) {
     for (let i = 0; i < fieldCount; i++) columns.push(`col${i + 1}`);

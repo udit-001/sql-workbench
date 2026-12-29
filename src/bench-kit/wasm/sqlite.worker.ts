@@ -14,6 +14,7 @@ type WorkerRequest =
   | { id: number; op: "run"; sql: string };
 
 interface DbLike {
+  pointer: number;
   exec(opts: {
     sql: string;
     rowMode: "array";
@@ -23,7 +24,10 @@ interface DbLike {
   close(): unknown;
 }
 
-type Sqlite3Static = { oo1: { DB: new (options: { filename: string; flags: string }) => DbLike } };
+type Sqlite3Static = {
+  oo1: { DB: new (options: { filename: string; flags: string }) => DbLike };
+  capi: { sqlite3_get_autocommit(db: number): number };
+};
 type Sqlite3Init = () => Promise<Sqlite3Static>;
 
 // The module ships its own types; this structural view keeps the worker
@@ -67,6 +71,7 @@ async function getDb(): Promise<DbLike> {
 }
 
 async function run(sql: string): Promise<Outcome> {
+  const sqlite3Static = await sqlite3();
   const database = await getDb();
   const t0 = performance.now();
   const columns: string[] = [];
@@ -79,8 +84,15 @@ async function run(sql: string): Promise<Outcome> {
       resultRows: collected,
     });
   } catch (err) {
-    // Verbatim SQLite message — part of the Engine seam contract.
-    return { kind: "error", message: (err as Error)?.message ?? String(err) };
+    const message = (err as Error)?.message ?? String(err);
+    try {
+      if (!sqlite3Static.capi.sqlite3_get_autocommit(database.pointer)) {
+        database.exec({ sql: "ROLLBACK;", rowMode: "array" });
+      }
+    } catch (rollbackErr) {
+      console.error("[sqlite-worker] rollback failed", rollbackErr);
+    }
+    return { kind: "error", message };
   }
   const ms = Math.max(1, Math.round(performance.now() - t0));
   const rowCount = collected.length;

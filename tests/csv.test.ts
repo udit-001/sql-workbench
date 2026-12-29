@@ -135,6 +135,14 @@ describe("identifier sanitizers", () => {
     expect(parsed.columns).toEqual(["amount", "amount_2", "col"]);
   });
 
+  it("skips suffixes already taken by an earlier header", () => {
+    const parsed = parseCsv("amount,amount_2,amount\n1,2,3\n", {
+      delimiter: ",",
+      hasHeader: true,
+    });
+    expect(parsed.columns).toEqual(["amount", "amount_2", "amount_3"]);
+  });
+
   it("caps identifier length so long filenames can't break the UI", () => {
     const name = sanitizeTableName("a".repeat(200));
     expect(name.length).toBeLessThanOrEqual(48);

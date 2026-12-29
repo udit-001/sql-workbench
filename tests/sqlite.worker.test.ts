@@ -51,6 +51,31 @@ describe("SQLite worker seed replacement", () => {
     expect(queried).toMatchObject({ ok: true, result: { rows: [[42]] } });
   });
 
+  it("rolls back a transaction left open by a failed script", async () => {
+    const send = await startWorker();
+    const failed = await send({
+      op: "run",
+      sql: "BEGIN; CREATE TABLE partial (a); SELECT * FROM missing; COMMIT;",
+    });
+    expect(failed).toMatchObject({
+      ok: true,
+      result: { kind: "error", message: expect.stringContaining("no such table: missing") },
+    });
+    expect(await send({ op: "run", sql: "SELECT name FROM sqlite_schema;" })).toMatchObject({
+      ok: true,
+      result: { rows: [] },
+    });
+    const nextImport = await send({
+      op: "run",
+      sql: "BEGIN; CREATE TABLE t (a); INSERT INTO t VALUES (1); COMMIT;",
+    });
+    expect(nextImport).toMatchObject({ ok: true, result: { kind: "ok" } });
+    expect(await send({ op: "run", sql: "SELECT a FROM t;" })).toMatchObject({
+      ok: true,
+      result: { rows: [[1]] },
+    });
+  });
+
   it("runs the next queued request after a failed one", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const send = await startWorker();
