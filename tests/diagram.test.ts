@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { DiagramPane } from "../src/ui/diagram";
 import { layoutTables, loadRelations, type Relation, type SchemaTable } from "../src/bench-kit/schema";
 import { FakeEngine, errorOutcome, okOutcome } from "../src/bench-kit/fake-engine";
 import type { Outcome } from "../src/bench-kit/engine";
@@ -73,5 +74,112 @@ describe("layoutTables", () => {
   it("gives unrelated tables layer 0", () => {
     const laid = layoutTables([t("solo")], []);
     expect(laid).toEqual([{ table: t("solo"), layer: 0 }]);
+  });
+});
+
+const CHAR_W = 8;
+
+class FakeSvgElement {
+  readonly attributes = new Map<string, string>();
+  readonly children: FakeSvgElement[] = [];
+  readonly style: Record<string, string> = {};
+  readonly classList = {
+    add: (...names: string[]) => {
+      this.attributes.set("class", [...this.classNames(), ...names].join(" "));
+    },
+  };
+  textContent = "";
+  innerHTML = "";
+
+  classNames(): string[] {
+    return (this.attributes.get("class") ?? "").split(/\s+/).filter(Boolean);
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value);
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null;
+  }
+
+  append(...children: FakeSvgElement[]): void {
+    this.children.push(...children);
+  }
+
+  replaceChildren(...children: FakeSvgElement[]): void {
+    this.children.splice(0, this.children.length, ...children);
+  }
+
+  addEventListener(): void {}
+
+  getComputedTextLength(): number {
+    return this.textContent.length * CHAR_W;
+  }
+}
+
+function findAll(root: FakeSvgElement, className: string): FakeSvgElement[] {
+  const found: FakeSvgElement[] = [];
+  const visit = (el: FakeSvgElement) => {
+    if (el.classNames().includes(className)) found.push(el);
+    for (const child of el.children) visit(child);
+  };
+  visit(root);
+  return found;
+}
+
+describe("DiagramPane", () => {
+  const previousDocument = (globalThis as { document?: unknown }).document;
+
+  afterEach(() => {
+    if (previousDocument === undefined) delete (globalThis as { document?: unknown }).document;
+    else (globalThis as { document?: unknown }).document = previousDocument;
+  });
+
+  it("keeps the FK chip left of the type on a long column name", () => {
+    (globalThis as { document: unknown }).document = {
+      createElementNS: () => new FakeSvgElement(),
+      createElement: () => new FakeSvgElement(),
+    };
+    const container = new FakeSvgElement();
+    const pane = new DiagramPane(container as unknown as HTMLElement, () => {});
+
+    const orders: SchemaTable = {
+      name: "orders",
+      rowCount: 3,
+      columns: [
+        { name: "id", type: "INTEGER" },
+        { name: "preferred_shipping_address_id", type: "INTEGER" },
+      ],
+    };
+    const addresses: SchemaTable = {
+      name: "addresses",
+      rowCount: 3,
+      columns: [{ name: "id", type: "INTEGER" }],
+    };
+    const relations: Relation[] = [
+      {
+        from: { table: "orders", column: "preferred_shipping_address_id" },
+        to: { table: "addresses", column: "id" },
+      },
+    ];
+
+    pane.render(layoutTables([addresses, orders], relations), relations);
+
+    const root = container.children[0]!;
+    const longName = findAll(root, "diagram-column").find((el) =>
+      el.textContent.startsWith("preferred"),
+    )!;
+    const type = findAll(root, "diagram-type").find(
+      (el) => el.getAttribute("y") === longName.getAttribute("y"),
+    )!;
+    const chip = findAll(root, "diagram-chip")[0]!;
+    const chipX = Number(chip.getAttribute("x"));
+    const chipRight = chipX + Number(chip.getAttribute("width"));
+    const typeX = Number(type.getAttribute("x"));
+
+    expect(longName.textContent.endsWith("…")).toBe(true);
+    expect(chipX).toBeLessThan(typeX);
+    expect(chipRight).toBeLessThanOrEqual(typeX);
   });
 });

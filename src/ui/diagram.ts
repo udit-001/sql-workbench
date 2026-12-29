@@ -174,26 +174,27 @@ export class DiagramPane {
         ...(column.pk ? ["PK"] : []),
         ...(this.fkColumns.get(box.table.name)?.has(column.name) ? ["FK"] : []),
       ];
-      let chipW = 0;
-      if (chips.length > 0) {
-        // Placed after the measured name so it never overlaps the label.
-        const nameWidth = name.getComputedTextLength();
-        const label = chips.join(" ");
-        chipW = label.length * 5 + 8;
-        const chipRect = rect(box.x + 12 + nameWidth + 8, rowY + 5, chipW, 12);
-        chipRect.setAttribute("class", "diagram-chip");
-        chipRect.setAttribute("rx", "2");
-        const chipTextEl = text(box.x + 12 + nameWidth + 8 + chipW / 2, rowY + 14, label, "diagram-chip-text");
-        chipTextEl.setAttribute("text-anchor", "middle");
-        group.append(chipRect, chipTextEl);
-      }
+      const label = chips.join(" ");
+      const chipW = label ? label.length * 5 + 8 : 0;
 
       const type = text(box.x + BOX_W - 12, rowY + 16, column.type.toLowerCase(), "diagram-type");
       type.setAttribute("text-anchor", "end");
       group.append(type);
+
       // Name truncates before the PK/FK chips and the type text.
-      const reserved = type.getComputedTextLength() + (chips.length > 0 ? chipW + 16 : 0);
+      const reserved = type.getComputedTextLength() + (chipW ? chipW + 16 : 0);
       fitText(name, BOX_W - 24 - reserved);
+
+      if (chipW) {
+        const nameWidth = name.getComputedTextLength();
+        const chipX = box.x + 12 + nameWidth + 8;
+        const chipRect = rect(chipX, rowY + 5, chipW, 12);
+        chipRect.setAttribute("class", "diagram-chip");
+        chipRect.setAttribute("rx", "2");
+        const chipTextEl = text(chipX + chipW / 2, rowY + 14, label, "diagram-chip-text");
+        chipTextEl.setAttribute("text-anchor", "middle");
+        group.append(chipRect, chipTextEl);
+      }
     });
 
     if (box.table.columns.length > MAX_ROWS) {
