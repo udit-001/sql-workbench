@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchExpectation, type Expectation } from "../src/bench-kit/verify";
-import type { Outcome, QueryOutcome } from "../src/bench-kit/engine";
+import { RESULT_ROW_CAP, type Outcome, type QueryOutcome } from "../src/bench-kit/engine";
 
 function okResult(
   columns: string[],
@@ -39,6 +39,38 @@ describe("matchExpectation — rows", () => {
     expect(
       matchExpectation(okResult(["v"], [["460"]]), { rows: [[460]] }),
     ).toEqual({ ok: true });
+  });
+
+  it("compares numbers within a small tolerance", () => {
+    expect(
+      matchExpectation(okResult(["v"], [[4.33333]]), { rows: [[4.33]] }),
+    ).toEqual({ ok: true });
+    expect(
+      matchExpectation(okResult(["v"], [[4.5]]), { rows: [[4.33]] }).ok,
+    ).toBe(false);
+  });
+
+  it("distinguishes NULL from an empty string", () => {
+    expect(matchExpectation(okResult(["v"], [[null]]), { rows: [[""]] }).ok).toBe(false);
+    expect(matchExpectation(okResult(["v"], [[""]]), { rows: [[null]] }).ok).toBe(false);
+    expect(matchExpectation(okResult(["v"], [[null]]), { rows: [[null]] })).toEqual({ ok: true });
+  });
+
+  it("passes results over the row cap when the worker graded the full set", () => {
+    const rows = Array.from({ length: RESULT_ROW_CAP + 50 }, (_, i) => [i]);
+    const full = matchExpectation(okResult(["n"], rows), { rows });
+    const capped = okResult(["n"], rows.slice(0, RESULT_ROW_CAP), {
+      rowCount: rows.length,
+      truncated: true,
+      match: full,
+    });
+    expect(matchExpectation(capped, { rows })).toEqual({ ok: true });
+    expect(
+      matchExpectation(
+        okResult(["n"], rows.slice(0, RESULT_ROW_CAP), { rowCount: rows.length, truncated: true }),
+        { rows },
+      ).ok,
+    ).toBe(false);
   });
 
   it("passes on the same rows in different columns layout only when columns align", () => {

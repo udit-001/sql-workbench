@@ -201,7 +201,10 @@ export class Bench {
 
     this.ui.setRunning(true);
     try {
-      const outcome = await this.engine.run(query);
+      const outcome = await this.engine.run(
+        query,
+        this.problem ? { expect: this.problem.test } : undefined,
+      );
       this.ui.showOutcome(outcome);
       if (this.problem) {
         const { verdict } = gradeProblem(this.problem, outcome);

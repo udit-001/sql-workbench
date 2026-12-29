@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Expectation } from "../src/bench-kit/verify";
 
-type Request = { op: "load"; statements: string[] } | { op: "run"; sql: string };
+type Request =
+  | { op: "load"; statements: string[] }
+  | { op: "run"; sql: string; expect?: Expectation };
 
 async function startWorker() {
   const postMessage = vi.fn();
@@ -94,6 +97,26 @@ describe("SQLite worker seed replacement", () => {
       ok: true,
       result: { rows: [[1]] },
     });
+  });
+
+  it("grades the full result before capping rows at 500", async () => {
+    const send = await startWorker();
+    const rows = Array.from({ length: 600 }, (_, i) => [i]);
+    const reply = await send({
+      op: "run",
+      sql: "WITH RECURSIVE n(x) AS (SELECT 0 UNION ALL SELECT x + 1 FROM n WHERE x < 599) SELECT x FROM n;",
+      expect: { rows },
+    });
+    expect(reply).toMatchObject({
+      ok: true,
+      result: {
+        kind: "ok",
+        truncated: true,
+        rowCount: 600,
+        match: { ok: true },
+      },
+    });
+    expect(reply.result.rows).toHaveLength(500);
   });
 
   it("runs the next queued request after a failed one", async () => {

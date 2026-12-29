@@ -1,4 +1,4 @@
-import type { Engine, Outcome } from "../engine";
+import type { Engine, Outcome, RunOptions } from "../engine";
 import { WorkerRpc, type WorkerEndpoint } from "./worker-rpc";
 
 /** Deadlines for the worker RPC. A runaway query (an unbounded recursive
@@ -74,8 +74,11 @@ export class WasmEngine implements Engine {
     this.rpc = this.wire(this.worker);
   }
 
-  run(sql: string): Promise<Outcome> {
-    return this.rpc.call<Outcome>({ op: "run", sql }, { timeoutMs: RUN_TIMEOUT_MS });
+  run(sql: string, options?: RunOptions): Promise<Outcome> {
+    return this.rpc.call<Outcome>(
+      { op: "run", sql, ...(options?.expect ? { expect: options.expect } : {}) },
+      { timeoutMs: RUN_TIMEOUT_MS },
+    );
   }
 
   /** Stop the worker. The engine is unusable afterwards, and respawn is

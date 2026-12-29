@@ -8,6 +8,8 @@
  * learns from and what the journal later feeds to the agent.
  */
 
+import type { Expectation, MatchResult } from "./verify";
+
 /** A single cell value as SQLite reports it. */
 export type SqlValue = string | number | bigint | Uint8Array | null;
 
@@ -23,18 +25,24 @@ export interface QueryOutcome {
   truncated: boolean;
   /** Wall-clock execution time in milliseconds. */
   ms: number;
+  match?: MatchResult;
 }
 
 export interface ErrorOutcome {
   kind: "error";
   /** Verbatim engine message, e.g. `no such column: regon`. */
   message: string;
+  match?: MatchResult;
 }
 
 export type Outcome = QueryOutcome | ErrorOutcome;
 
+export interface RunOptions {
+  expect?: Expectation;
+}
+
 export interface Engine {
-  run(sql: string): Promise<Outcome>;
+  run(sql: string, options?: RunOptions): Promise<Outcome>;
 }
 
 /** Maximum rows the engine returns in one outcome; rowCount reports the true total. */

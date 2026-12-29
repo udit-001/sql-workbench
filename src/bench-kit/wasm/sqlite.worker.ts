@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
 import { RESULT_ROW_CAP, type Outcome, type SqlValue } from "../engine";
+import { matchExpectation, type Expectation } from "../verify";
 
 /**
  * Dedicated worker owning the SQLite WASM instance (LEARN-193): memory
@@ -11,7 +12,7 @@ import { RESULT_ROW_CAP, type Outcome, type SqlValue } from "../engine";
 
 type WorkerRequest =
   | { id: number; op: "load"; statements: string[] }
-  | { id: number; op: "run"; sql: string };
+  | { id: number; op: "run"; sql: string; expect?: Expectation };
 
 interface DbLike {
   pointer: number;
@@ -70,7 +71,7 @@ async function getDb(): Promise<DbLike> {
   return db;
 }
 
-async function run(sql: string): Promise<Outcome> {
+async function run(sql: string, expect?: Expectation): Promise<Outcome> {
   const sqlite3Static = await sqlite3();
   const database = await getDb();
   const wasAutocommit = sqlite3Static.capi.sqlite3_get_autocommit(database.pointer);
@@ -93,12 +94,14 @@ async function run(sql: string): Promise<Outcome> {
     } catch (rollbackErr) {
       console.error("[sqlite-worker] rollback failed", rollbackErr);
     }
-    return { kind: "error", message };
+    const outcome: Outcome = { kind: "error", message };
+    if (expect) outcome.match = matchExpectation(outcome, expect);
+    return outcome;
   }
   const ms = Math.max(1, Math.round(performance.now() - t0));
   const rowCount = collected.length;
   const truncated = rowCount > RESULT_ROW_CAP;
-  return {
+  const outcome: Outcome = {
     kind: "ok",
     columns,
     rows: truncated ? collected.slice(0, RESULT_ROW_CAP) : collected,
@@ -106,6 +109,13 @@ async function run(sql: string): Promise<Outcome> {
     truncated,
     ms,
   };
+  if (expect) {
+    outcome.match = matchExpectation(
+      { ...outcome, kind: "ok", rows: collected, truncated: false },
+      expect,
+    );
+  }
+  return outcome;
 }
 
 async function handle(request: WorkerRequest): Promise<void> {
@@ -113,7 +123,7 @@ async function handle(request: WorkerRequest): Promise<void> {
     const result =
       request.op === "load"
         ? await load(request.statements)
-        : await run(request.sql);
+        : await run(request.sql, request.expect);
     self.postMessage({ id: request.id, ok: true, result });
   } catch (err) {
     // Infrastructural failure (WASM init, crashed DB) — distinct from a
