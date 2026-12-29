@@ -923,13 +923,8 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     } else {
       selectView("results", host.querySelector('[data-seg="results"]') ?? host);
     }
-    importModal.close();
   }
 
-  /** Import a queue of CSVs, one confirm-modal per file, back to back.
-   *  While a queue is active, imports land on the Schema view instead of
-   *  jumping to Results — the user's next move is "next file", and each
-   *  table's arrival in the sidebar is visible confirmation. */
   let importQueue: File[] = [];
   function importFiles(files: File[]): void {
     importQueue = files;
@@ -944,10 +939,10 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
         void importNext();
         return;
       }
-      importModal.onExecute(async (selection) => {
-        await serializeDataChange(() => executeImport(file.name, selection, importQueue.length > 0));
-        void importNext();
-      });
+      importModal.onExecute(
+        (selection) => serializeDataChange(() => executeImport(file.name, selection, importQueue.length > 0)),
+        () => void importNext(),
+      );
       await importModal.openFor(file.name, await file.text());
     } catch (err) {
       console.error("[sql-workbench] could not read CSV file", err);

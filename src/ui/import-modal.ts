@@ -28,8 +28,10 @@ export class ImportModal {
 
   private csvText = "";
   private filename = "";
+  private importing = false;
   private onImport: ((selection: ImportSelection) => Promise<void>) | undefined;
-  /** Element to hand focus back to on close (the button/input that opened us). */
+  private onImported: (() => void) | undefined;
+  private hideTimer: number | undefined;
   private opener: HTMLElement | null = null;
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
@@ -89,27 +91,32 @@ export class ImportModal {
     this.headerCheckbox.checked = true;
     this.errorBox.hidden = true;
     this.refresh();
-    this.overlay.classList.remove("closing"); // cancels a pending hide
+    this.cancelPendingHide();
+    this.overlay.classList.remove("closing");
     this.overlay.classList.add("on");
     this.nameInput.focus();
   }
 
   close(): void {
-    if (!this.isOpen()) return;
-    // Bridge the exit with the same motion the entry used (200ms), then
-    // hide. The guard lets a fast reopen cancel the pending hide.
+    if (!this.isOpen() || this.importing) return;
+    this.cancelPendingHide();
     this.overlay.classList.add("closing");
-    window.setTimeout(() => {
-      if (this.overlay.classList.contains("closing")) {
-        this.overlay.classList.remove("on", "closing");
-      }
+    this.hideTimer = window.setTimeout(() => {
+      this.hideTimer = undefined;
+      this.overlay.classList.remove("on", "closing");
     }, 200);
     this.onImport = undefined;
+    this.onImported = undefined;
     this.csvText = "";
     this.filename = "";
-    // Keyboard users exit back where they came from, not at <body>.
     this.opener?.focus();
     this.opener = null;
+  }
+
+  private cancelPendingHide(): void {
+    if (this.hideTimer === undefined) return;
+    window.clearTimeout(this.hideTimer);
+    this.hideTimer = undefined;
   }
 
   /** Remove the document-level listener — for teardown of a mounted bench. */
@@ -139,12 +146,12 @@ export class ImportModal {
     }
   }
 
-  /** Registers the execute callback; set fresh on every open. */
-  onExecute(callback: (selection: ImportSelection) => Promise<void>): void {
+  /** Registers the execute callback and optional post-success hook; set fresh on every open. */
+  onExecute(callback: (selection: ImportSelection) => Promise<void>, onImported?: () => void): void {
     this.onImport = callback;
+    this.onImported = onImported;
   }
 
-  /** Re-parse with current settings and repaint meta/preview/footer. */
   refresh(): void {
     if (!this.csvText) return;
     const sizeKb = (new Blob([this.csvText]).size / 1024).toFixed(1);
@@ -174,15 +181,31 @@ export class ImportModal {
     }
   }
 
+  private setImporting(importing: boolean): void {
+    this.importing = importing;
+    this.importButton.disabled = importing;
+    this.cancelButton.disabled = importing;
+    this.nameInput.disabled = importing;
+    this.delimiterSelect.disabled = importing;
+    this.headerCheckbox.disabled = importing;
+    if (importing) this.importButton.textContent = "Importing…";
+  }
+
   private async submit(): Promise<void> {
-    if (!this.onImport || !this.csvText) return;
+    if (this.importing || !this.onImport || !this.csvText) return;
     const name = sanitizeTableName(this.nameInput.value);
+    let parsed: ParsedCsv;
     try {
-      const parsed = parseCsv(this.csvText, {
+      parsed = parseCsv(this.csvText, {
         delimiter: this.delimiter(),
         hasHeader: this.headerCheckbox.checked,
       });
-      this.importButton.disabled = true;
+    } catch (err) {
+      this.showError((err as Error)?.message ?? String(err));
+      return;
+    }
+    this.setImporting(true);
+    try {
       await this.onImport({
         tableName: name,
         parsed,
@@ -192,9 +215,15 @@ export class ImportModal {
         rows: parsed.rows.length,
       });
     } catch (err) {
+      this.setImporting(false);
+      this.refresh();
       this.showError((err as Error)?.message ?? String(err));
-      this.importButton.disabled = false;
+      return;
     }
+    const onImported = this.onImported;
+    this.setImporting(false);
+    this.close();
+    onImported?.();
   }
 
   private showError(message: string): void {
