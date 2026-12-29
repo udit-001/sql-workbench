@@ -1,26 +1,56 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { persistSharedTheme, sharedResolvedTheme } from "../src/bench-kit/theme-controller";
+import { createThemeController, persistSharedTheme, sharedResolvedTheme } from "../src/bench-kit/theme-controller";
+import type { Theme } from "../src/bench-kit/theme";
 
-/* persistSharedTheme / sharedResolvedTheme touch document, localStorage and
-   window.matchMedia. Stub those globals node-style — no DOM environment —
-   and test the helpers through their interface only. */
 const store = new Map<string, string>();
 const html = { dataset: {} as Record<string, string | undefined> };
 let osDark = false;
+const mediaListeners = new Set<() => void>();
+let messageListener: ((event: { data: unknown }) => void) | null = null;
+let observerCallback: (() => void) | null = null;
+
+class FakeMutationObserver {
+  private readonly callback: () => void;
+
+  constructor(callback: () => void) {
+    this.callback = callback;
+    observerCallback = callback;
+  }
+
+  observe(): void {}
+
+  disconnect(): void {
+    if (observerCallback === this.callback) observerCallback = null;
+  }
+}
 
 globalThis.localStorage = {
   getItem: (key: string) => store.get(key) ?? null,
   setItem: (key: string, value: string) => void store.set(key, value),
 } as Storage;
 (globalThis as { document: unknown }).document = { documentElement: html };
+(globalThis as { MutationObserver: unknown }).MutationObserver = FakeMutationObserver;
 (globalThis as { window: unknown }).window = {
-  matchMedia: () => ({ matches: osDark }),
+  matchMedia: () => ({
+    matches: osDark,
+    addEventListener: (_event: string, listener: () => void) => void mediaListeners.add(listener),
+    removeEventListener: (_event: string, listener: () => void) => void mediaListeners.delete(listener),
+  }),
+  addEventListener: (event: string, listener: (event: { data: unknown }) => void) => {
+    if (event === "message") messageListener = listener;
+  },
+  removeEventListener: (event: string, listener: (event: { data: unknown }) => void) => {
+    if (event === "message" && messageListener === listener) messageListener = null;
+  },
 };
 
 afterEach(() => {
   store.clear();
   delete html.dataset.theme;
   osDark = false;
+  mediaListeners.clear();
+  messageListener = null;
+  observerCallback = null;
 });
 
 describe("persistSharedTheme", () => {
@@ -55,5 +85,39 @@ describe("standalone toggle roundtrip", () => {
     html.dataset.theme = "light"; // what the FOUC guard resolved
     persistSharedTheme(sharedResolvedTheme() === "dark" ? "light" : "dark");
     expect(sharedResolvedTheme()).toBe("dark");
+  });
+});
+
+describe("createThemeController", () => {
+  it("followHost drops an explicit override and re-follows the host", () => {
+    html.dataset.theme = "light";
+    const applied: Theme[] = [];
+    const controller = createThemeController((theme) => applied.push(theme));
+
+    controller.set("dark");
+    messageListener?.({ data: { type: "theme", theme: "light" } });
+    expect(controller.current).toBe("dark");
+
+    controller.followHost();
+    expect(controller.current).toBe("light");
+    expect(applied).toEqual(["light", "dark", "light"]);
+    controller.dispose();
+  });
+
+  it("yields a temporary toggle override when the host theme changes", () => {
+    html.dataset.theme = "light";
+    const applied: Theme[] = [];
+    const controller = createThemeController((theme) => applied.push(theme));
+
+    controller.set("dark", { temporary: true });
+    expect(applied).toEqual(["light", "dark"]);
+    messageListener?.({ data: { type: "theme", theme: "light" } });
+    expect(controller.current).toBe("light");
+
+    controller.set("dark", { temporary: true });
+    observerCallback?.();
+    expect(controller.current).toBe("light");
+    expect(applied).toEqual(["light", "dark", "light", "dark", "light"]);
+    controller.dispose();
   });
 });

@@ -26,7 +26,7 @@ export interface ThemeController {
   /** The bench's resolved theme right now. */
   readonly current: Theme;
   /** Force a theme; clears host-following until cleared. */
-  set(theme: Theme): void;
+  set(theme: Theme, opts?: { temporary?: boolean }): void;
   /** Drop the explicit override and re-follow the host. */
   followHost(): void;
   /** Remove every listener/observer. */
@@ -65,26 +65,29 @@ export function createThemeController(
   apply: (theme: Theme) => void,
   opts: { initialExplicit?: Theme | null } = {},
 ): ThemeController {
-  let explicit: Theme | null = opts.initialExplicit ?? null;
+  let override: { theme: Theme; temporary: boolean } | null =
+    opts.initialExplicit ? { theme: opts.initialExplicit, temporary: false } : null;
 
   const media = window.matchMedia("(prefers-color-scheme:dark)");
-  const current = (): Theme => explicit ?? sharedResolvedTheme();
+  const current = (): Theme => override?.theme ?? sharedResolvedTheme();
 
-  const reapply = () => {
-    if (!explicit) apply(current());
+  const onHostTheme = (theme?: Theme) => {
+    if (override && !override.temporary) return;
+    override = null;
+    apply(theme ?? current());
   };
 
   apply(current());
 
-  const onSystemChange = reapply;
+  const onSystemChange = () => onHostTheme();
   media.addEventListener("change", onSystemChange);
 
-  const htmlObserver = new MutationObserver(reapply);
+  const htmlObserver = new MutationObserver(() => onHostTheme());
   htmlObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
   const onMessage = (event: MessageEvent) => {
     const theme = themeFromMessage(event.data);
-    if (theme && !explicit) apply(theme);
+    if (theme) onHostTheme(theme);
   };
   window.addEventListener("message", onMessage);
 
@@ -92,8 +95,8 @@ export function createThemeController(
     get current() {
       return current();
     },
-    set(theme: Theme) {
-      explicit = theme;
+    set(theme: Theme, setOpts?: { temporary?: boolean }) {
+      override = { theme, temporary: setOpts?.temporary ?? false };
       apply(theme);
       if (ownsSharedThemeKey()) {
         // Standalone: the shared key is ours to write (demo persistence).
@@ -101,7 +104,7 @@ export function createThemeController(
       }
     },
     followHost() {
-      explicit = null;
+      override = null;
       apply(current());
     },
     dispose() {

@@ -224,6 +224,7 @@ export interface WorkbenchHandle {
   events(): Promise<WorkbenchEvent[]>;
   /** Apply a theme now ('light' | 'dark'); overrides host-following. */
   setTheme(theme: Theme): void;
+  followHost(): void;
   /** Current number of tables in the database. */
   tableCount: number;
   /** Tear down listeners and the engine worker. */
@@ -254,7 +255,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   }, { initialExplicit: opts.theme ?? null });
 
   $("theme-toggle").addEventListener("click", () => {
-    theme.set(host.dataset.theme === "dark" ? "light" : "dark");
+    theme.set(host.dataset.theme === "dark" ? "light" : "dark", { temporary: true });
   });
 
   /* ⌘ on Apple platforms, Ctrl elsewhere. */
@@ -1077,6 +1078,9 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     },
     setTheme(t: Theme) {
       theme.set(t);
+    },
+    followHost() {
+      theme.followHost();
     },
     get tableCount() {
       return tableCount;

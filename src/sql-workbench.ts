@@ -79,8 +79,9 @@ export class SqlWorkbench extends HTMLElement {
 
   protected attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
     if (!this.handle) return;
-    if (name === "theme" && (value === "light" || value === "dark")) {
-      this.handle.setTheme(value);
+    if (name === "theme") {
+      if (value === "light" || value === "dark") this.handle.setTheme(value);
+      else if (value === null) this.handle.followHost();
     }
     if (name === "mode") {
       if (value === "card") this.wrapper?.setAttribute("data-mode", "card");
