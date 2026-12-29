@@ -176,10 +176,10 @@ describe("DiagramPane", () => {
     const chip = findAll(root, "diagram-chip")[0]!;
     const chipX = Number(chip.getAttribute("x"));
     const chipRight = chipX + Number(chip.getAttribute("width"));
-    const typeX = Number(type.getAttribute("x"));
+    const typeLeft = Number(type.getAttribute("x")) - type.getComputedTextLength();
 
     expect(longName.textContent.endsWith("…")).toBe(true);
-    expect(chipX).toBeLessThan(typeX);
-    expect(chipRight).toBeLessThanOrEqual(typeX);
+    expect(chipX).toBeLessThan(typeLeft);
+    expect(chipRight).toBeLessThanOrEqual(typeLeft);
   });
 });
