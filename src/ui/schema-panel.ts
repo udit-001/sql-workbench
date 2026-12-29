@@ -1,11 +1,9 @@
 import type { SchemaTable } from "../bench-kit/schema";
 import { formatCount } from "../bench-kit/format";
 
-/**
- * Left panel listing the loaded dataset's tables with row counts
- * (spec user story 3) and click-to-insert column names (story 4).
- */
 export class SchemaPanel {
+  private readonly collapsed = new Set<string>();
+
   constructor(
     private readonly container: HTMLElement,
     private readonly onInsertColumn: (column: string) => void,
@@ -20,6 +18,12 @@ export class SchemaPanel {
     label.textContent = `Tables · ${datasetTitle}`;
     this.container.append(label);
 
+    for (const name of this.collapsed) {
+      if (!tables.some((table) => table.name.toLowerCase() === name)) {
+        this.collapsed.delete(name);
+      }
+    }
+
     if (tables.length === 0) {
       const empty = document.createElement("div");
       empty.className = "schema-empty";
@@ -29,8 +33,9 @@ export class SchemaPanel {
     }
 
     for (const table of tables) {
+      const key = table.name.toLowerCase();
       const block = document.createElement("div");
-      block.className = "tbl open";
+      block.className = this.collapsed.has(key) ? "tbl" : "tbl open";
 
       const header = document.createElement("button");
       header.type = "button";
@@ -65,7 +70,9 @@ export class SchemaPanel {
       count.textContent = formatCount(table.rowCount);
       header.append(count);
       header.addEventListener("click", () => {
-        block.classList.toggle("open");
+        const open = block.classList.toggle("open");
+        if (open) this.collapsed.delete(key);
+        else this.collapsed.add(key);
         this.measureCols(cols);
       });
 
@@ -89,22 +96,14 @@ export class SchemaPanel {
 
       block.append(header, cols);
       this.container.append(block);
-      // Blocks render open — measure only after the block is attached to
-      // the document. A detached element has no layout, so scrollHeight
-      // reads 0 and the open state would collapse (the v0.6.1 bug).
+      // Measure only after the block is attached to the document. A
+      // detached element has no layout, so scrollHeight reads 0 and the
+      // open state would collapse.
       this.measureCols(cols);
     }
   }
 
-  /**
-   * Write the open-state height of a `.cols` list to its `--cols-h`
-   * custom property so the max-height transition (styles.css, `.cols`)
-   * grows exactly to content instead of a guessed value. Called on mount
-   * (blocks start open) and on every toggle. Layout reads are batched
-   * per toggle — one forced reflow per click is fine here.
-   */
   private measureCols(cols: HTMLElement): void {
-    // Temporarily open to measure content height regardless of state.
     const wasOpen = cols.parentElement?.classList.contains("open") ?? true;
     const block = cols.parentElement;
     if (block && !wasOpen) block.classList.add("open");
