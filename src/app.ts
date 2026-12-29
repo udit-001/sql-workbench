@@ -29,6 +29,7 @@ import { gradeProblem, parseProblem, type Problem } from "./bench-kit/problem";
 import { layoutTables, loadRelations, loadSchema } from "./bench-kit/schema";
 import { createThemeController } from "./bench-kit/theme-controller";
 import type { Theme } from "./bench-kit/theme";
+import { selectView as resolveView } from "./bench-kit/view-state";
 import { WasmEngine } from "./bench-kit/wasm/wasm-engine";
 import { WorkerRpcError } from "./bench-kit/wasm/worker-rpc";
 import { DEMO_DATASET } from "./demo-dataset";
@@ -615,22 +616,34 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     }
   });
 
+  const mobileMedia = window.matchMedia("(max-width: 720px)");
+  const isCardMode = host.dataset.mode === "card";
+  const viewOptions = () => ({ desktop: !mobileMedia.matches, card: isCardMode });
+
+  function applyPanes(state: ReturnType<typeof resolveView>): void {
+    $("results").classList.toggle("on", state.results);
+    $("diagram-pane").classList.toggle("on", state.diagram);
+    $("history-pane").classList.toggle("on", state.history);
+  }
+  function syncPanes(view: string): void {
+    applyPanes(resolveView(view, viewOptions()));
+  }
+  const onViewportChange = (): void => syncPanes(host.dataset.view ?? "query");
+  mobileMedia.addEventListener("change", onViewportChange);
+  syncPanes(host.dataset.view ?? "query");
+
   /* Tabs (desktop) + segments (mobile) switch views together. */
   function selectView(view: string, active: Element): void {
     host.dataset.view = view;
-    const isHistory = view === "history";
-    const isResults = view === "results";
-    const isDiagram = view === "diagram";
-    $("tab-results").classList.toggle("on", !isHistory && !isDiagram);
-    $("tab-diagram").classList.toggle("on", isDiagram);
-    $("tab-history").classList.toggle("on", isHistory);
+    const state = resolveView(view, viewOptions());
+    $("tab-results").classList.toggle("on", state.resultsTab);
+    $("tab-diagram").classList.toggle("on", state.diagramTab);
+    $("tab-history").classList.toggle("on", state.historyTab);
     for (const tab of ["tab-results", "tab-diagram", "tab-history"]) {
       $(tab).setAttribute("aria-selected", String($(tab).classList.contains("on")));
     }
-    $("results").classList.toggle("on", isResults);
-    $("diagram-pane").classList.toggle("on", isDiagram);
-    $("history-pane").classList.toggle("on", isHistory);
-    if (isDiagram && diagramState.dirty) void renderDiagramNow();
+    applyPanes(state);
+    if (state.diagram && diagramState.dirty) void renderDiagramNow();
     for (const other of host.querySelectorAll("[data-seg]")) {
       other.classList.toggle("on", other === active);
     }
@@ -1054,6 +1067,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     },
     dispose() {
       theme.dispose();
+      mobileMedia.removeEventListener("change", onViewportChange);
       importModal.dispose();
       host.classList.remove("bench", "dragging");
       delete host.dataset.theme;

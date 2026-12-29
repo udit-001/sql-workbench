@@ -1089,6 +1089,9 @@ table.preview-table {
   .bench[data-view="schema"] .main {
     display: none;
   }
+  .bench[data-mode="card"] .main {
+    display: flex;
+  }
   .bench[data-view="query"] .editor {
     display: block;
   }
