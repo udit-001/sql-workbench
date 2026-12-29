@@ -73,9 +73,10 @@ export function createThemeController(
     ? { theme: opts.initialExplicit, temporary: false }
     : null;
   let lastHostTheme: Theme = sharedResolvedTheme();
+  let receivedMessageTheme = false;
 
   const media = window.matchMedia("(prefers-color-scheme:dark)");
-  const current = (): Theme => override?.theme ?? sharedResolvedTheme();
+  const current = (): Theme => override?.theme ?? lastHostTheme;
 
   const onHostTheme = (theme?: Theme) => {
     const resolvedHostTheme = theme ?? sharedResolvedTheme();
@@ -96,7 +97,9 @@ export function createThemeController(
 
   const onMessage = (event: MessageEvent) => {
     const theme = themeFromMessage(event.data);
-    if (theme) onHostTheme(theme);
+    if (!theme) return;
+    receivedMessageTheme = true;
+    onHostTheme(theme);
   };
   window.addEventListener("message", onMessage);
 
@@ -115,7 +118,7 @@ export function createThemeController(
       }
     },
     followHost() {
-      const resolved = sharedResolvedTheme();
+      const resolved = receivedMessageTheme ? lastHostTheme : sharedResolvedTheme();
       lastHostTheme = resolved;
       override = null;
       apply(resolved);

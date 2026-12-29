@@ -142,4 +142,17 @@ describe("createThemeController", () => {
     expect(applied).toEqual(["light", "dark", "light"]);
     controller.dispose();
   });
+
+  it("followHost re-applies the last relayed theme instead of the OS fallback", () => {
+    const applied: Theme[] = [];
+    const controller = createThemeController((theme) => applied.push(theme));
+
+    messageListener?.({ data: { type: "theme", theme: "dark" } });
+    controller.set("light");
+    controller.followHost();
+
+    expect(controller.current).toBe("dark");
+    expect(applied).toEqual(["light", "dark", "light", "dark"]);
+    controller.dispose();
+  });
 });
