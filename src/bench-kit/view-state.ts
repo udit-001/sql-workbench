@@ -24,3 +24,14 @@ export function selectView(view: string, options: ViewOptions): ViewState {
     historyTab: isHistory,
   };
 }
+
+export interface ViewHost {
+  dataset: { view?: string; mode?: string };
+}
+
+export function currentViewState(host: ViewHost, desktop: boolean): ViewState {
+  return selectView(host.dataset.view ?? "query", {
+    desktop,
+    card: host.dataset.mode === "card",
+  });
+}

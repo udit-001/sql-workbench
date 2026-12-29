@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selectView } from "../src/bench-kit/view-state";
+import { currentViewState, selectView } from "../src/bench-kit/view-state";
 
 const desktop = { desktop: true, card: false };
 const mobile = { desktop: false, card: false };
@@ -29,5 +29,15 @@ describe("view state", () => {
     expect(selectView("query", card).results).toBe(true);
     expect(selectView("schema", card).results).toBe(true);
     expect(selectView("results", card).results).toBe(true);
+  });
+
+  it("switches to card after mount", () => {
+    const host: { dataset: { view?: string; mode?: string } } = {
+      dataset: { view: "query" },
+    };
+    expect(currentViewState(host, false).results).toBe(false);
+
+    host.dataset.mode = "card";
+    expect(currentViewState(host, false).results).toBe(true);
   });
 });

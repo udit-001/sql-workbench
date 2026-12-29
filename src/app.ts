@@ -29,7 +29,7 @@ import { gradeProblem, parseProblem, type Problem } from "./bench-kit/problem";
 import { layoutTables, loadRelations, loadSchema } from "./bench-kit/schema";
 import { createThemeController } from "./bench-kit/theme-controller";
 import type { Theme } from "./bench-kit/theme";
-import { selectView as resolveView } from "./bench-kit/view-state";
+import { currentViewState, type ViewState } from "./bench-kit/view-state";
 import { WasmEngine } from "./bench-kit/wasm/wasm-engine";
 import { WorkerRpcError } from "./bench-kit/wasm/worker-rpc";
 import { DEMO_DATASET } from "./demo-dataset";
@@ -617,25 +617,26 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   });
 
   const mobileMedia = window.matchMedia("(max-width: 720px)");
-  const isCardMode = host.dataset.mode === "card";
-  const viewOptions = () => ({ desktop: !mobileMedia.matches, card: isCardMode });
+  const viewState = () => currentViewState(host, !mobileMedia.matches);
 
-  function applyPanes(state: ReturnType<typeof resolveView>): void {
+  function applyPanes(state: ViewState): void {
     $("results").classList.toggle("on", state.results);
     $("diagram-pane").classList.toggle("on", state.diagram);
     $("history-pane").classList.toggle("on", state.history);
   }
-  function syncPanes(view: string): void {
-    applyPanes(resolveView(view, viewOptions()));
+  function syncPanes(): void {
+    applyPanes(viewState());
   }
-  const onViewportChange = (): void => syncPanes(host.dataset.view ?? "query");
-  mobileMedia.addEventListener("change", onViewportChange);
-  syncPanes(host.dataset.view ?? "query");
+  const onViewInputChange = (): void => syncPanes();
+  mobileMedia.addEventListener("change", onViewInputChange);
+  const modeObserver = new MutationObserver(onViewInputChange);
+  modeObserver.observe(host, { attributes: true, attributeFilter: ["data-mode"] });
+  syncPanes();
 
   /* Tabs (desktop) + segments (mobile) switch views together. */
   function selectView(view: string, active: Element): void {
     host.dataset.view = view;
-    const state = resolveView(view, viewOptions());
+    const state = viewState();
     $("tab-results").classList.toggle("on", state.resultsTab);
     $("tab-diagram").classList.toggle("on", state.diagramTab);
     $("tab-history").classList.toggle("on", state.historyTab);
@@ -1067,7 +1068,8 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     },
     dispose() {
       theme.dispose();
-      mobileMedia.removeEventListener("change", onViewportChange);
+      mobileMedia.removeEventListener("change", onViewInputChange);
+      modeObserver.disconnect();
       importModal.dispose();
       host.classList.remove("bench", "dragging");
       delete host.dataset.theme;
