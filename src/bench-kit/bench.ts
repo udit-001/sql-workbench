@@ -28,13 +28,12 @@ export interface BenchUi {
  * negatives on writes (Reset still works), never false positives on
  * reads (Reset wrongly skipped).
  */
-const READ_ONLY_LEAD_KEYWORDS = new Set(["select", "with", "explain", "values"]);
+const READ_ONLY_LEAD_KEYWORDS = new Set(["select", "explain", "values"]);
+const READ_ONLY_WITH_KEYWORDS = new Set(["select", "values"]);
 
-export function mutatesData(sql: string): boolean {
-  let i = 0;
+function skipTrivia(sql: string, start: number): number {
+  let i = start;
   const n = sql.length;
-  // Skip leading whitespace and comments so "-- try this\nDELETE …"
-  // classifies by its real first keyword.
   for (;;) {
     while (i < n && /\s/.test(sql.charAt(i))) i++;
     if (sql.startsWith("--", i)) {
@@ -46,10 +45,101 @@ export function mutatesData(sql: string): boolean {
       i = end === -1 ? n : end + 2;
       continue;
     }
+    return i;
+  }
+}
+
+function readWord(sql: string, start: number): { word: string; end: number } | null {
+  const match = /^[a-zA-Z_][a-zA-Z0-9_$]*/.exec(sql.slice(start));
+  if (!match) return null;
+  return { word: match[0], end: start + match[0].length };
+}
+
+function skipQuoted(sql: string, start: number): number {
+  const open = sql.charAt(start);
+  const close = open === "[" ? "]" : open;
+  let i = start + 1;
+  const n = sql.length;
+  while (i < n) {
+    if (sql.charAt(i) === close) {
+      if (close !== "]" && sql.charAt(i + 1) === close) {
+        i += 2;
+        continue;
+      }
+      return i + 1;
+    }
+    i++;
+  }
+  return n;
+}
+
+function skipParens(sql: string, start: number): number {
+  let depth = 0;
+  let i = start;
+  const n = sql.length;
+  while (i < n) {
+    i = skipTrivia(sql, i);
+    if (i >= n) break;
+    const ch = sql.charAt(i);
+    if (ch === "'" || ch === '"' || ch === "`" || ch === "[") {
+      i = skipQuoted(sql, i);
+      continue;
+    }
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+    i++;
+  }
+  return n;
+}
+
+function withStatementKeyword(sql: string, start: number): string {
+  const n = sql.length;
+  let i = skipTrivia(sql, start);
+  const recursive = readWord(sql, i);
+  if (recursive?.word.toLowerCase() === "recursive") i = skipTrivia(sql, recursive.end);
+  for (;;) {
+    if (i >= n) return "";
+    const ch = sql.charAt(i);
+    if (ch === '"' || ch === "[" || ch === "`" || ch === "'") {
+      i = skipQuoted(sql, i);
+    } else {
+      const name = readWord(sql, i);
+      if (!name) return "";
+      i = name.end;
+    }
+    i = skipTrivia(sql, i);
+    if (sql.charAt(i) === "(") i = skipParens(sql, i);
+    i = skipTrivia(sql, i);
+    const asWord = readWord(sql, i);
+    if (asWord?.word.toLowerCase() === "as") i = skipTrivia(sql, asWord.end);
+    const notWord = readWord(sql, i);
+    if (notWord?.word.toLowerCase() === "not") i = skipTrivia(sql, notWord.end);
+    const materialized = readWord(sql, i);
+    if (materialized?.word.toLowerCase() === "materialized") {
+      i = skipTrivia(sql, materialized.end);
+    }
+    if (sql.charAt(i) !== "(") return "";
+    i = skipParens(sql, i);
+    i = skipTrivia(sql, i);
+    if (sql.charAt(i) === ",") {
+      i = skipTrivia(sql, i + 1);
+      continue;
+    }
     break;
   }
-  const word = /^[a-zA-Z]+/.exec(sql.slice(i))?.[0]?.toLowerCase() ?? "";
-  if (!word) return false; // blank → nothing to mutate
+  return readWord(sql, i)?.word.toLowerCase() ?? "";
+}
+
+export function mutatesData(sql: string): boolean {
+  const first = readWord(sql, skipTrivia(sql, 0));
+  if (!first) return false;
+  const word = first.word.toLowerCase();
+  if (word === "with") {
+    return !READ_ONLY_WITH_KEYWORDS.has(withStatementKeyword(sql, first.end));
+  }
   return !READ_ONLY_LEAD_KEYWORDS.has(word);
 }
 

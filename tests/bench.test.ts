@@ -72,6 +72,12 @@ describe("mutatesData", () => {
     ["  \n  select id from customers", false],
     ["-- try this\nDELETE FROM customers", true], // comment skipped → DELETE is the first keyword
     ["/* c */ WITH x AS (SELECT 1) SELECT * FROM x", false],
+    ["WITH old AS (SELECT id FROM customers WHERE id < 5) DELETE FROM customers WHERE id IN old", true],
+    ["WITH old AS (SELECT id FROM customers WHERE id < 5) UPDATE customers SET name = 'x' WHERE id IN old", true],
+    ["WITH old AS (SELECT id FROM customers WHERE id < 5) INSERT INTO archive SELECT * FROM old", true],
+    ["WITH old AS (SELECT id FROM customers WHERE id IN (SELECT id FROM customers)) SELECT * FROM old", false],
+    ["WITH RECURSIVE n AS (SELECT 1 UNION ALL SELECT n + 1 FROM n WHERE n < 3) SELECT * FROM n", false],
+    ["WITH a AS (SELECT 1), b AS (SELECT 2) DELETE FROM customers", true],
     ["EXPLAIN SELECT 1", false],
     ["VALUES (1)", false],
     ["", false],
