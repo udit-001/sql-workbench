@@ -1,3 +1,4 @@
+import { importNameKey } from "./csv";
 import { openKv } from "./idb-kv";
 
 /**
@@ -30,15 +31,17 @@ export async function listImportedTables(namespace?: string): Promise<ImportedTa
 export async function saveImportedTable(table: ImportedTable, namespace?: string): Promise<void> {
   const kv = await openKv(namespace);
   const tables = (await kv.get<ImportedTable[]>(KEY)) ?? [];
-  const next = [...tables.filter((t) => t.name !== table.name), table];
+  const key = importNameKey(table.name);
+  const next = [...tables.filter((t) => importNameKey(t.name) !== key), table];
   await kv.put(KEY, next);
 }
 
 export async function deleteImportedTable(name: string, namespace?: string): Promise<void> {
   const kv = await openKv(namespace);
+  const key = importNameKey(name);
   const tables = (await kv.get<ImportedTable[]>(KEY)) ?? [];
   await kv.put(
     KEY,
-    tables.filter((t) => t.name !== name),
+    tables.filter((t) => importNameKey(t.name) !== key),
   );
 }

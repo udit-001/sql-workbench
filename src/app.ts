@@ -11,11 +11,13 @@
 import styles from "./styles.css?inline";
 import { Bench, mutatesData } from "./bench-kit/bench";
 import { createCoalescedQueue } from "./bench-kit/coalesced-queue";
-import { buildImportScript, parseCsv } from "./bench-kit/csv";
+import { buildImportScript, importNameKey } from "./bench-kit/csv";
+import { DatasetState } from "./bench-kit/dataset-state";
+import { hasImportNameConflict, restoreCsvImports } from "./bench-kit/csv-restore";
 import { deleteImportedTable, listImportedTables, saveImportedTable, type ImportedTable } from "./bench-kit/csv-store";
 import { eventsToMarkdown } from "./bench-kit/export-markdown";
 import { formatCount } from "./bench-kit/format";
-import { fetchDataset, FixtureError } from "./bench-kit/fixture";
+import { fetchDataset, FixtureError, type Fixture } from "./bench-kit/fixture";
 import { highlightSql } from "./bench-kit/highlight";
 import type { Outcome } from "./bench-kit/engine";
 import type { StepVerdict } from "./bench-kit/problem";
@@ -411,7 +413,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
 
   const namespace = opts.namespace;
   const schemaPanel = new SchemaPanel($("schema-panel"), insertIdentifier, (name) => {
-    void removeImportedTable(name);
+    void serializeDataChange(() => removeImportedTable(name));
   });
   const diagramPane = new DiagramPane($("diagram-pane"), insertIdentifier);
 
@@ -427,16 +429,33 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
 
   /* The one place "which dataset is loaded" lives: slug id for journal
      events, display title, and the statements Reset re-executes. */
-  let currentDataset: { id: string; title: string; seedStatements: string[] } = {
-    id: "empty",
-    title: "Empty",
-    seedStatements: [],
-  };
+  const dataset = new DatasetState();
+
+  let dataChange: Promise<unknown> = Promise.resolve();
+  function serializeDataChange<T>(change: () => Promise<T>): Promise<T> {
+    const next = dataChange.then(change);
+    dataChange = next.catch(() => {});
+    return next;
+  }
+
+  let liveImports = new Map<string, ImportedTable>();
+  let importRestoreNotice = "";
+
+  function findLiveImport(name: string): ImportedTable | undefined {
+    const key = importNameKey(name);
+    for (const table of liveImports.values()) {
+      if (importNameKey(table.name) === key) return table;
+    }
+    return undefined;
+  }
+
+  function seedStatus(message: string): void {
+    ui.setStatus([message, importRestoreNotice].filter(Boolean).join(". "));
+  }
 
   /** Load a dataset: seed the engine, refresh schema, update the chip. */
   async function loadDataset(id: string, title: string, statements: string[], opts?: { starterQuery?: string }): Promise<void> {
-    currentDataset = { id, title, seedStatements: statements };
-    await engine.load(statements);
+    await dataset.load(engine, { id, title, seedStatements: statements });
     await replayImports();
     await refreshSchema(title);
     const chip = $("dataset-chip");
@@ -454,6 +473,11 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       switch and a reset converge on identical state. */
   async function setDataset(ref: string): Promise<string> {
     const fixture = await fetchDataset(ref);
+    return serializeDataChange(() => switchDataset(fixture));
+  }
+
+  async function switchDataset(fixture: Fixture): Promise<string> {
+    const previous = dataset.current;
     try {
       await loadDataset(fixture.id, fixture.title, [fixture.sql]);
     } catch (err) {
@@ -462,8 +486,10 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       console.error("[sql-workbench] setDataset failed", err);
       if (engine.dead || err instanceof WorkerRpcError) {
         ui.showBootError("The database engine failed — reload the page to restart it.");
-      } else {
+      } else if (dataset.current === previous) {
         ui.setStatus(`Could not load ${fixture.title} — still on the previous dataset`);
+      } else {
+        ui.setStatus(`Could not finish setting up ${fixture.title} — see console`);
       }
       throw err;
     }
@@ -479,7 +505,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       ts: Date.now(),
       fixture: fixture.id,
     });
-    ui.setStatus(`Loaded ${fixture.title}`);
+    seedStatus(`Loaded ${fixture.title}`);
     return fixture.id;
   }
 
@@ -492,7 +518,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   }
 
   async function recordQuery(sql: string, outcome: Outcome, actor?: "learner" | "agent"): Promise<void> {
-    const base = { id: crypto.randomUUID(), ts: Date.now(), fixture: currentDataset.id };
+    const base = { id: crypto.randomUUID(), ts: Date.now(), fixture: dataset.current.id };
     await recordEvent(
       outcome.kind === "ok"
         ? { ...base, type: "query", sql, ok: true, rows: outcome.rowCount, ms: outcome.ms, ...(actor ? { actor } : {}) }
@@ -528,7 +554,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       // catch runs, another caller may already have recovered the engine,
       // so the current dead-flag alone would misreport a healthy engine.
       if (engine.dead || err instanceof WorkerRpcError) {
-        await recoverEngine();
+        await serializeDataChange(recoverEngine);
         return undefined; // the failed query was lost; the editor still has it
       }
       ui.showBootError("The database engine failed — reload the page to restart it.");
@@ -567,10 +593,10 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       ui.setStatus("The database engine crashed — restarting…");
       engine.respawn();
       if (engine.isDisposed || engine.dead) throw new Error("engine could not restart");
-      await engine.load(currentDataset.seedStatements);
+      await dataset.reset(engine);
       await replayImports();
-      await refreshSchema(currentDataset.title);
-      ui.setStatus("The database engine restarted — your data is restored; run your query again.");
+      await refreshSchema(dataset.current.title);
+      seedStatus("The database engine restarted — run your query again");
     } catch (err) {
       console.error("[sql-workbench] engine recovery failed", err);
       ui.showBootError("The database engine failed — reload the page to restart it.");
@@ -662,22 +688,21 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
    * doesn't appear this session.
    */
   async function replayImports(): Promise<void> {
-    const failed: string[] = [];
-    for (const table of await listImportedTables(namespace)) {
-      const outcome = await engine.run(
-        buildImportScript(table.name, parseCsv(table.csvText, {
-          delimiter: table.delimiter,
-          hasHeader: table.hasHeader,
-        })),
-      );
-      if (outcome.kind === "error") {
-        failed.push(table.name);
-        console.error(`[sql-workbench] could not restore imported table "${table.name}": ${outcome.message}`);
+    liveImports.clear();
+    importRestoreNotice = "";
+    const { restored, conflicts, failures } = await restoreCsvImports(engine, await listImportedTables(namespace));
+    liveImports = restored;
+    const notices: string[] = [];
+    if (conflicts.length > 0) {
+      notices.push(`Skipped saved CSVs with names in use: ${conflicts.join(", ")} (still saved)`);
+    }
+    if (failures.length > 0) {
+      for (const { name, message } of failures) {
+        console.error(`[sql-workbench] could not restore imported table "${name}": ${message}`);
       }
+      notices.push(`Could not restore: ${failures.map(({ name }) => name).join(", ")} — see console`);
     }
-    if (failed.length > 0) {
-      ui.setStatus(`Could not restore: ${failed.join(", ")} — see console`);
-    }
+    importRestoreNotice = notices.join(". ");
   }
 
   async function refreshSchema(datasetTitle: string): Promise<void> {
@@ -692,7 +717,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   function queueSchemaRefresh(): void {
     schemaRefreshes.push(async () => {
       try {
-        await refreshSchema(currentDataset.title);
+        await refreshSchema(dataset.current.title);
       } catch (err) {
         console.error("[sql-workbench] schema refresh failed", err);
       }
@@ -719,9 +744,8 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
 
   /** Render with "yours" badges merged onto learner-imported tables. */
   async function renderSchema(tables: Awaited<ReturnType<typeof loadSchema>>, datasetTitle: string): Promise<void> {
-    const mine = new Map((await listImportedTables(namespace)).map((t) => [t.name, t]));
     const merged = tables.map((table) => {
-      const record = mine.get(table.name);
+      const record = findLiveImport(table.name);
       return record
         ? { ...table, yours: true, yoursTitle: `${record.filename} · saved in this browser` }
         : table;
@@ -740,7 +764,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   // Boot is async (fixture fetch, seeding, introspection) but mount() is
   // sync (custom elements connect synchronously). Failures fail loud:
   // console + visible panel.
-  void (async () => {
+  void serializeDataChange(async () => {
   try {
     // Boot query precedence: explicit sql attr > dataset-derived > empty.
     // Named prefill, not starterQuery, so the local does not shadow the
@@ -757,7 +781,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     } else {
       await engine.load([]);
       await replayImports();
-      await renderSchema(await loadSchema(engine), currentDataset.title);
+      await renderSchema(await loadSchema(engine), dataset.current.title);
     }
 
     const tables = await loadSchema(engine);
@@ -766,6 +790,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     }
     editor.value = prefill;
     refreshHighlight();
+    if (importRestoreNotice) ui.setStatus(importRestoreNotice);
 
     const journal = await journalPromise;
     await history.refresh(await journal.list());
@@ -790,12 +815,12 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       );
     }
   }
-  })();
+  });
 
   /* Reset data — re-executes the current seed deterministically.
      The body lives in resetDataset (single reset path); the button is
      the UI adapter for it, the handle re-exports it. */
-  const resetDataset = async (): Promise<void> => {
+  const resetDataset = (): Promise<void> => serializeDataChange(async () => {
     // Nothing has touched the data since the last seed — say so instead of
     // re-executing the seeds and appending a meaningless history entry.
     if (!bench.dirtySinceSeed) {
@@ -804,17 +829,17 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     }
     resetButton.disabled = true;
     try {
-      await engine.load(currentDataset.seedStatements);
+      await dataset.reset(engine);
       await replayImports();
-      await refreshSchema(currentDataset.title);
+      await refreshSchema(dataset.current.title);
       bench.markSeeded();
       await recordEvent({
         id: crypto.randomUUID(),
         type: "dataset-reset",
         ts: Date.now(),
-        fixture: currentDataset.id,
+        fixture: dataset.current.id,
       });
-      ui.setStatus("Sample data restored");
+      seedStatus("Sample data restored");
     } catch (err) {
       console.error("[sql-workbench] reset failed", err);
       if (engine.dead || err instanceof WorkerRpcError) {
@@ -827,7 +852,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     } finally {
       resetButton.disabled = false;
     }
-  };
+  });
   resetButton.addEventListener("click", () => void resetDataset());
 
   /* --- Import CSV (LEARN-204) ----------------------------------------- */
@@ -856,19 +881,15 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   ): Promise<void> {
     // Importing replaces a previous version of YOUR table, but never a
     // sample/fixture one — that would silently destroy seeded practice data.
-    const existing = await loadSchema(engine);
-    if (existing.some((t) => t.name === selection.tableName)) {
-      const mine = (await listImportedTables(namespace)).some((t) => t.name === selection.tableName);
-      if (!mine) {
-        throw new Error(
-          `"${selection.tableName}" is already used by the sample data — pick another table name.`,
-        );
-      }
+    const existing = findLiveImport(selection.tableName);
+    const replace = existing !== undefined;
+    if (!replace && await hasImportNameConflict(engine, selection.tableName)) {
+      throw new Error(`"${selection.tableName}" is already in use — pick another table name.`);
     }
 
     let outcome;
     try {
-      outcome = await engine.run(selection.script);
+      outcome = await engine.run(buildImportScript(selection.tableName, selection.parsed, { replace }));
     } catch (err) {
       console.error("[sql-workbench] import hit an engine failure", err);
       if (engine.dead || err instanceof WorkerRpcError) await recoverEngine();
@@ -888,6 +909,8 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       importedAt: Date.now(),
     };
     await saveImportedTable(record, namespace);
+    if (existing) liveImports.delete(existing.name);
+    liveImports.set(record.name, record);
     await recordEvent({
       id: crypto.randomUUID(),
       type: "csv-import",
@@ -895,7 +918,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       name: selection.tableName,
       rows: selection.rows,
     });
-    await refreshSchema(currentDataset.title);
+    await refreshSchema(dataset.current.title);
 
     // Preserve the learner's draft: only prefill a "try it" query when the
     // editor holds nothing of theirs. Silently overwriting a query they
@@ -938,7 +961,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
         return;
       }
       importModal.onExecute(async (selection) => {
-        await executeImport(file.name, selection, importQueue.length > 0);
+        await serializeDataChange(() => executeImport(file.name, selection, importQueue.length > 0));
         void importNext();
       });
       await importModal.openFor(file.name, await file.text());
@@ -954,7 +977,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
         ui.setStatus(`CSV too large — the bench caps imports at ${MAX_CSV_MB} MB`);
         return;
       }
-      importModal.onExecute((selection) => executeImport(file.name, selection));
+      importModal.onExecute((selection) => serializeDataChange(() => executeImport(file.name, selection)));
       await importModal.openFor(file.name, await file.text());
     } catch (err) {
       console.error("[sql-workbench] could not read CSV file", err);
@@ -1004,25 +1027,28 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
 
   /* Empty state: Load sample dataset button seeds the demo and hides the banner. */
   $("empty-load-demo").addEventListener("click", () => {
-    void (async () => {
+    void serializeDataChange(async () => {
       await loadDataset(DEMO_DATASET.title, DEMO_DATASET.title, DEMO_DATASET.statements, {
         starterQuery: DEMO_DATASET.sampleQuery,
       });
-      ui.setStatus("Sample dataset loaded");
-    })();
+      seedStatus("Sample dataset loaded");
+    });
   });
 
   /* ✕ on a "yours" table removes it and its stored bytes. */
   async function removeImportedTable(name: string): Promise<void> {
-    if (!confirm(`Remove table "${name}"? Its saved CSV will be deleted too.`)) return;
-    const outcome = await engine.run(`DROP TABLE IF EXISTS "${name}";`);
+    const existing = findLiveImport(name);
+    if (!existing) return;
+    if (!confirm(`Remove table "${existing.name}"? Its saved CSV will be deleted too.`)) return;
+    const outcome = await engine.run(`DROP TABLE IF EXISTS "${existing.name}";`);
     if (outcome.kind === "error") {
       console.error("[sql-workbench] drop failed", outcome.message);
-      ui.setStatus(`Could not remove ${name} — see console`);
+      ui.setStatus(`Could not remove ${existing.name} — see console`);
       return;
     }
-    await deleteImportedTable(name, namespace);
-    await refreshSchema(currentDataset.title);
+    await deleteImportedTable(existing.name, namespace);
+    liveImports.delete(existing.name);
+    await refreshSchema(dataset.current.title);
     // The removal is a learner action (✕ + confirm) — it belongs in the
     // agent's feed, per the LEARN-226 contract.
     await recordEvent({

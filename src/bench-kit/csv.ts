@@ -157,6 +157,10 @@ export function sanitizeTableName(raw: string): string {
   return sanitizeIdentifier(raw, "t", "t_");
 }
 
+export function importNameKey(name: string): string {
+  return name.replace(/[A-Z]/g, (char) => char.toLowerCase());
+}
+
 export function sanitizeColumnName(raw: string): string {
   return sanitizeIdentifier(raw, "col", "c_");
 }
@@ -169,9 +173,14 @@ const REAL_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
  * CREATE with inferred column types, INSERT every row. Empty fields
  * import as NULL — the bench's teaching semantics for "no value".
  */
-export function buildImportScript(tableName: string, parsed: ParsedCsv): string {
+export function buildImportScript(
+  tableName: string,
+  parsed: ParsedCsv,
+  { replace = true }: { replace?: boolean } = {},
+): string {
   const types = parsed.columns.map((_, colIndex) => inferType(parsed.rows, colIndex));
-  const lines: string[] = ["BEGIN;", `DROP TABLE IF EXISTS "${tableName}";`];
+  const lines: string[] = ["BEGIN;"];
+  if (replace) lines.push(`DROP TABLE IF EXISTS "${tableName}";`);
 
   lines.push(`CREATE TABLE "${tableName}" (`);
   lines.push(

@@ -1,9 +1,9 @@
-import { buildImportScript, parseCsv, sanitizeTableName, type ParsedCsv } from "../bench-kit/csv";
+import { parseCsv, sanitizeTableName, type ParsedCsv } from "../bench-kit/csv";
 import { formatCount } from "../bench-kit/format";
 
 export interface ImportSelection {
   tableName: string;
-  script: string;
+  parsed: ParsedCsv;
   csvText: string;
   delimiter: string;
   hasHeader: boolean;
@@ -185,7 +185,7 @@ export class ImportModal {
       this.importButton.disabled = true;
       await this.onImport({
         tableName: name,
-        script: buildImportScript(name, parsed),
+        parsed,
         csvText: this.csvText,
         delimiter: this.delimiter(),
         hasHeader: this.headerCheckbox.checked,
