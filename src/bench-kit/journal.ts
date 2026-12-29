@@ -11,6 +11,8 @@ export type QueryEvent = {
   ts: number;
   fixture: string;
   sql: string;
+  /** Exploration (Run) or graded attempt (Check). */
+  mode: "run" | "check";
   /** Who drove the run (LEARN-236): omitted on legacy events = learner. */
   actor?: "learner" | "agent";
 } & (
@@ -50,6 +52,8 @@ export interface StepEvent {
   type: "step";
   ts: number;
   fixture: string;
+  /** Id of the paired query event for this Check attempt. */
+  queryId: string;
   /** Problem title, when the element declared one. */
   title?: string;
   concept?: string;

@@ -120,8 +120,9 @@ bench.loadedProblem;                               // the Problem or null
 
 bench.addEventListener("workbench-event", (e) => {
   // e.detail: { type: "query" | "step" | "dataset-reset" | "csv-import" | "csv-import-removed", ... }
-  // Journal semantics: query = any Run/Check; step = a Check attempt only
-  // (title, concept, outcome, actor). Run never writes a step event.
+  // Journal semantics: query = any Run/Check with mode: "run" | "check";
+  // step = a Check attempt only (title, concept, outcome, actor), with
+  // queryId = the paired query event's id. Run never writes a step event.
 });
 
 // Agent-driven navigation: swap the problem slot. Not journaled.
@@ -129,7 +130,7 @@ bench.setProblem({
   title: "Ratings per title",
   concept: "aggregate-null",
   prompt: "Average stars per title. Include the book with no reviews.",
-  sql: "",               // omit/empty = write from memory
+  starter: "",           // omit/empty = write from memory
   test: { rows: [["Database Internals", 4.5]] },
 });
 ```

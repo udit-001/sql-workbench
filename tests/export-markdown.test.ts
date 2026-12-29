@@ -9,6 +9,7 @@ function query(overrides: Partial<QueryEvent> = {}): QueryEvent {
     ts: overrides.ts ?? Date.UTC(2026, 7, 22, 10, 30),
     fixture: "ecommerce",
     sql: overrides.sql ?? "SELECT COUNT(*) FROM orders;",
+    mode: overrides.mode ?? "run",
     ok: true,
     rows: 12,
     ms: 3,

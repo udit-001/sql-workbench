@@ -24,6 +24,7 @@ import { highlightSql } from "./bench-kit/highlight";
 import type { Outcome } from "./bench-kit/engine";
 import type { StepVerdict } from "./bench-kit/problem";
 import { openJournal } from "./bench-kit/journal-idb";
+import { createAttemptRecorder } from "./bench-kit/journal-attempt";
 import type { WorkbenchEvent } from "./bench-kit/journal";
 import { parseProblem, type Problem } from "./bench-kit/problem";
 import { layoutTables, loadRelations, loadSchema } from "./bench-kit/schema";
@@ -523,27 +524,12 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     opts.onEvent?.(event);
   }
 
-  async function recordQuery(sql: string, outcome: Outcome, actor?: "learner" | "agent"): Promise<void> {
-    const base = { id: crypto.randomUUID(), ts: Date.now(), fixture: dataset.current.id };
-    await recordEvent(
-      outcome.kind === "ok"
-        ? { ...base, type: "query", sql, ok: true, rows: outcome.rowCount, ms: outcome.ms, ...(actor ? { actor } : {}) }
-        : { ...base, type: "query", sql, ok: false, error: outcome.message, ...(actor ? { actor } : {}) },
-    );
-  }
-
-  async function recordStep(loaded: Problem, verdict: StepVerdict, actor?: "learner" | "agent"): Promise<void> {
-    await recordEvent({
-      id: crypto.randomUUID(),
-      ts: Date.now(),
-      fixture: dataset.current.id,
-      type: "step",
-      ...(loaded.title ? { title: loaded.title } : {}),
-      ...(loaded.concept ? { concept: loaded.concept } : {}),
-      ...(actor ? { actor } : {}),
-      outcome: verdict.outcome,
-    });
-  }
+  const attempts = createAttemptRecorder({
+    write: recordEvent,
+    id: () => crypto.randomUUID(),
+    now: () => Date.now(),
+    fixture: () => dataset.current.id,
+  });
 
   async function withRecovery<T>(action: () => Promise<T>): Promise<T | undefined> {
     try {
@@ -567,7 +553,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     const outcome = await withRecovery(() => bench.submit(sql));
     // Blank queries are a no-op; real runs land in the journal immediately.
     // Dirty tracking lives in Bench: submit() is its single writer.
-    if (outcome) await recordQuery(sql.trim(), outcome, actor);
+    if (outcome) await attempts.run(sql.trim(), outcome, actor);
     // Attribution stays in the statusbar (LEARN-236): the agent's runs
     // are visible as agent work, calm and non-disruptive — same line
     // the engine-restart copy uses. The results pane stays the truth.
@@ -584,10 +570,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     const loadedProblem = problem;
     const result = await withRecovery(() => bench.check(sql));
     if (result) {
-      await recordQuery(sql.trim(), result.outcome, actor);
-      if (result.verdict && loadedProblem) {
-        await recordStep(loadedProblem, result.verdict, actor);
-      }
+      await attempts.check(sql.trim(), result.outcome, loadedProblem, result.verdict, actor);
     }
     if (actor === "agent") ui.setStatus("Agent run — see the result above");
     return result;
