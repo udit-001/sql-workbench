@@ -1,7 +1,29 @@
+import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
 import { describe, expect, it } from "vitest";
-import { loadSchema } from "../src/bench-kit/schema";
+import { loadRelations, loadSchema } from "../src/bench-kit/schema";
 import { FakeEngine, errorOutcome, okOutcome } from "../src/bench-kit/fake-engine";
-import type { Outcome } from "../src/bench-kit/engine";
+import type { Engine, Outcome, SqlValue } from "../src/bench-kit/engine";
+
+const sqlite = await sqlite3InitModule();
+
+function toSqlValue(cell: unknown): SqlValue {
+  if (cell instanceof ArrayBuffer) return new Uint8Array(cell);
+  if (ArrayBuffer.isView(cell)) return new Uint8Array(cell.buffer, cell.byteOffset, cell.byteLength);
+  return cell as SqlValue;
+}
+
+function sqliteEngine(db: InstanceType<typeof sqlite.oo1.DB>): Engine {
+  return {
+    async run(sql) {
+      try {
+        const rows = db.exec(sql, { rowMode: "array", returnValue: "resultRows" });
+        return okOutcome({ columns: [], rows: rows.map((row) => row.map(toSqlValue)) });
+      } catch (error) {
+        return errorOutcome((error as Error).message);
+      }
+    },
+  };
+}
 
 /** Canned introspection replies mimicking a real seeded SQLite database. */
 function seededEngine(tables: Record<string, { columns: [string, string][]; rows: number }>) {
@@ -54,6 +76,28 @@ describe("loadSchema", () => {
     });
     // introspection went through the public Engine seam only
     expect(engine.calls.some((c) => c.includes("sqlite_master"))).toBe(true);
+  });
+
+  it("lists sqlite3_data but hides internal sqlite_sequence", async () => {
+    const db = new sqlite.oo1.DB(":memory:", "c");
+    try {
+      db.exec(`
+        CREATE TABLE parent (id INTEGER PRIMARY KEY AUTOINCREMENT);
+        CREATE TABLE sqlite3_data (id INTEGER, parent_id INTEGER REFERENCES parent(id));
+        INSERT INTO parent DEFAULT VALUES;
+      `);
+      const engine = sqliteEngine(db);
+      const schema = await loadSchema(engine);
+      expect(schema.map((t) => t.name)).toEqual(["parent", "sqlite3_data"]);
+      expect(await loadRelations(engine)).toEqual([
+        {
+          from: { table: "sqlite3_data", column: "parent_id" },
+          to: { table: "parent", column: "id" },
+        },
+      ]);
+    } finally {
+      db.close();
+    }
   });
 
   it("returns an empty list for an empty database without throwing", async () => {

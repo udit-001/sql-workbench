@@ -22,6 +22,8 @@ export interface Relation {
   to: { table: string; column: string };
 }
 
+const USER_TABLE_FILTER = `type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`;
+
 /**
  * Introspect the engine's current database through the public Engine seam —
  * plain SELECTs and PRAGMAs, no new Engine surface — so the schema panel
@@ -30,7 +32,7 @@ export interface Relation {
 export async function loadSchema(engine: Engine): Promise<SchemaTable[]> {
   const names = await engine.run(
     `SELECT name FROM sqlite_master
-     WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+     WHERE ${USER_TABLE_FILTER}
      ORDER BY name`,
   );
   if (names.kind === "error") throw new Error(names.message);
@@ -63,7 +65,7 @@ export async function loadSchema(engine: Engine): Promise<SchemaTable[]> {
  */
 export async function loadRelations(engine: Engine): Promise<Relation[]> {
   const names = await engine.run(
-    `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
+    `SELECT name FROM sqlite_master WHERE ${USER_TABLE_FILTER} ORDER BY name`,
   );
   if (names.kind === "error") throw new Error(names.message);
 
