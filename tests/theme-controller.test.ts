@@ -111,13 +111,22 @@ describe("createThemeController", () => {
 
     controller.set("dark", { temporary: true });
     expect(applied).toEqual(["light", "dark"]);
+    observerCallback?.();
     messageListener?.({ data: { type: "theme", theme: "light" } });
-    expect(controller.current).toBe("light");
+    osDark = true;
+    for (const listener of mediaListeners) listener();
+    expect(controller.current).toBe("dark");
+    expect(applied).toEqual(["light", "dark"]);
 
-    controller.set("dark", { temporary: true });
+    html.dataset.theme = "dark";
+    observerCallback?.();
+    expect(controller.current).toBe("dark");
+    expect(applied).toEqual(["light", "dark", "dark"]);
+
+    html.dataset.theme = "light";
     observerCallback?.();
     expect(controller.current).toBe("light");
-    expect(applied).toEqual(["light", "dark", "light", "dark", "light"]);
+    expect(applied).toEqual(["light", "dark", "dark", "light"]);
     controller.dispose();
   });
 });

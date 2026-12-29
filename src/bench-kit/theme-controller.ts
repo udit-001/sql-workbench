@@ -65,16 +65,23 @@ export function createThemeController(
   apply: (theme: Theme) => void,
   opts: { initialExplicit?: Theme | null } = {},
 ): ThemeController {
-  let override: { theme: Theme; temporary: boolean } | null =
-    opts.initialExplicit ? { theme: opts.initialExplicit, temporary: false } : null;
+  type Override =
+    | { theme: Theme; temporary: false }
+    | { theme: Theme; temporary: true; hostTheme: Theme };
+
+  let override: Override | null = opts.initialExplicit
+    ? { theme: opts.initialExplicit, temporary: false }
+    : null;
 
   const media = window.matchMedia("(prefers-color-scheme:dark)");
   const current = (): Theme => override?.theme ?? sharedResolvedTheme();
 
   const onHostTheme = (theme?: Theme) => {
     if (override && !override.temporary) return;
+    const resolvedHostTheme = theme ?? sharedResolvedTheme();
+    if (override?.temporary && resolvedHostTheme === override.hostTheme) return;
     override = null;
-    apply(theme ?? current());
+    apply(resolvedHostTheme);
   };
 
   apply(current());
@@ -96,7 +103,9 @@ export function createThemeController(
       return current();
     },
     set(theme: Theme, setOpts?: { temporary?: boolean }) {
-      override = { theme, temporary: setOpts?.temporary ?? false };
+      override = setOpts?.temporary
+        ? { theme, temporary: true, hostTheme: sharedResolvedTheme() }
+        : { theme, temporary: false };
       apply(theme);
       if (ownsSharedThemeKey()) {
         // Standalone: the shared key is ours to write (demo persistence).
