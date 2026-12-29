@@ -31,6 +31,7 @@ export class ImportModal {
   private importing = false;
   private onImport: ((selection: ImportSelection) => Promise<void>) | undefined;
   private onImported: (() => void) | undefined;
+  private onClosedHook: (() => void) | undefined;
   private hideTimer: number | undefined;
   private opener: HTMLElement | null = null;
 
@@ -111,6 +112,7 @@ export class ImportModal {
     this.filename = "";
     this.opener?.focus();
     this.opener = null;
+    this.onClosedHook?.();
   }
 
   private cancelPendingHide(): void {
@@ -150,6 +152,10 @@ export class ImportModal {
   onExecute(callback: (selection: ImportSelection) => Promise<void>, onImported?: () => void): void {
     this.onImport = callback;
     this.onImported = onImported;
+  }
+
+  onClosed(callback: () => void): void {
+    this.onClosedHook = callback;
   }
 
   refresh(): void {
