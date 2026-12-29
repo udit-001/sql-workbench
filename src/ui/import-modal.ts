@@ -204,6 +204,7 @@ export class ImportModal {
       this.showError((err as Error)?.message ?? String(err));
       return;
     }
+    const onImported = this.onImported;
     this.setImporting(true);
     try {
       await this.onImport({
@@ -220,7 +221,6 @@ export class ImportModal {
       this.showError((err as Error)?.message ?? String(err));
       return;
     }
-    const onImported = this.onImported;
     this.setImporting(false);
     this.close();
     onImported?.();

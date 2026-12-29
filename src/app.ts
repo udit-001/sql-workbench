@@ -14,6 +14,7 @@ import { createCoalescedQueue } from "./bench-kit/coalesced-queue";
 import { buildImportScript, importNameKey } from "./bench-kit/csv";
 import { DatasetState } from "./bench-kit/dataset-state";
 import { hasImportNameConflict, restoreCsvImports } from "./bench-kit/csv-restore";
+import { createImportFlow } from "./bench-kit/import-flow";
 import { deleteImportedTable, listImportedTables, saveImportedTable, type ImportedTable } from "./bench-kit/csv-store";
 import { eventsToMarkdown } from "./bench-kit/export-markdown";
 import { formatCount } from "./bench-kit/format";
@@ -861,8 +862,9 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   async function executeImport(
     filename: string,
     selection: ImportSelection,
-    keepOnSchema = false,
+    queuedAfter = 0,
   ): Promise<void> {
+    const keepOnSchema = queuedAfter > 0;
     // Importing replaces a previous version of YOUR table, but never a
     // sample/fixture one — that would silently destroy seeded practice data.
     const existing = findLiveImport(selection.tableName);
@@ -914,7 +916,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     }
     ui.setStatus(
       `Imported ${formatCount(selection.rows)} rows into ${selection.tableName}` +
-        (keepOnSchema ? ` — ${importQueue.length} more file${importQueue.length === 1 ? "" : "s"} queued` : ""),
+        (keepOnSchema ? ` — ${queuedAfter} more file${queuedAfter === 1 ? "" : "s"} queued` : ""),
     );
     // Single imports land on Results (see the query prefill above); queue
     // imports stay on Schema so the next confirm-modal opens in context.
@@ -925,44 +927,14 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     }
   }
 
-  let importQueue: File[] = [];
-  function importFiles(files: File[]): void {
-    importQueue = files;
-    void importNext();
-  }
-  async function importNext(): Promise<void> {
-    const file = importQueue.shift();
-    if (!file) return;
-    try {
-      if (file.size > MAX_CSV_BYTES) {
-        ui.setStatus(`Skipped ${file.name} — the bench caps imports at ${MAX_CSV_MB} MB`);
-        void importNext();
-        return;
-      }
-      importModal.onExecute(
-        (selection) => serializeDataChange(() => executeImport(file.name, selection, importQueue.length > 0)),
-        () => void importNext(),
-      );
-      await importModal.openFor(file.name, await file.text());
-    } catch (err) {
-      console.error("[sql-workbench] could not read CSV file", err);
-      ui.setStatus(`Could not read ${file.name} — see console`);
-    }
-  }
-
-  async function openCsvFile(file: File): Promise<void> {
-    try {
-      if (file.size > MAX_CSV_BYTES) {
-        ui.setStatus(`CSV too large — the bench caps imports at ${MAX_CSV_MB} MB`);
-        return;
-      }
-      importModal.onExecute((selection) => serializeDataChange(() => executeImport(file.name, selection)));
-      await importModal.openFor(file.name, await file.text());
-    } catch (err) {
-      console.error("[sql-workbench] could not read CSV file", err);
-      ui.setStatus(`Could not read ${file.name} — see console`);
-    }
-  }
+  const importFlow = createImportFlow<ImportSelection>({
+    modal: importModal,
+    maxCsvBytes: MAX_CSV_BYTES,
+    maxCsvMb: MAX_CSV_MB,
+    status: (message) => ui.setStatus(message),
+    execute: (file, selection, queuedAfter) =>
+      serializeDataChange(() => executeImport(file.name, selection, queuedAfter)),
+  });
 
   $("import-btn").addEventListener("click", () => {
     const picker = document.createElement("input");
@@ -971,7 +943,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     picker.multiple = true;
     picker.addEventListener("change", () => {
       const files = [...(picker.files ?? [])];
-      if (files.length > 0) importFiles(files);
+      if (files.length > 0) importFlow.add(files);
     });
     picker.click();
   });
@@ -997,7 +969,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     dragDepth = 0;
     host.classList.remove("dragging");
     const files = [...(event.dataTransfer?.files ?? [])];
-    if (files.length > 0) importFiles(files);
+    if (files.length > 0) importFlow.add(files);
   }
   host.addEventListener("dragenter", dragEnter);
   host.addEventListener("dragleave", dragLeave);
