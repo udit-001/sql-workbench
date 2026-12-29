@@ -41,12 +41,30 @@ describe("matchExpectation — rows", () => {
     ).toEqual({ ok: true });
   });
 
-  it("compares numbers within a small tolerance", () => {
+  it("compares integers exactly", () => {
+    expect(
+      matchExpectation(okResult(["count"], [[1001]]), { rows: [[1000]] }).ok,
+    ).toBe(false);
+    expect(
+      matchExpectation(okResult(["total"], [[2001000]]), { rows: [[2000000]] }).ok,
+    ).toBe(false);
+  });
+
+  it("allows half a unit in the expected value's last decimal place", () => {
     expect(
       matchExpectation(okResult(["v"], [[4.33333]]), { rows: [[4.33]] }),
     ).toEqual({ ok: true });
     expect(
       matchExpectation(okResult(["v"], [[4.5]]), { rows: [[4.33]] }).ok,
+    ).toBe(false);
+  });
+
+  it("falls back to a 1e-9 relative tolerance when expected has no fixed decimals", () => {
+    expect(
+      matchExpectation(okResult(["v"], [[0.0010000000001]]), { rows: [["1e-3"]] }),
+    ).toEqual({ ok: true });
+    expect(
+      matchExpectation(okResult(["v"], [[0.00100000001]]), { rows: [["1e-3"]] }).ok,
     ).toBe(false);
   });
 

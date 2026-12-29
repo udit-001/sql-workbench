@@ -40,21 +40,54 @@ export type MatchResult =
     };
 
 const NUMERIC_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
-const NUMERIC_TOLERANCE = 1e-3;
+const RELATIVE_FALLBACK_TOLERANCE = 1e-9;
 
 type Cell =
   | { kind: "null" }
-  | { kind: "number"; value: number }
+  | {
+      kind: "number";
+      value: number;
+      integer: bigint | null;
+      decimals: number | null;
+    }
   | { kind: "text"; value: string };
 
-function toNumber(value: SqlValue): number | null {
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  if (typeof value === "bigint") return Number(value);
+function fixedDecimals(raw: string): number | null {
+  if (/[eE]/.test(raw)) return null;
+  const dot = raw.indexOf(".");
+  return dot === -1 ? 0 : raw.length - dot - 1;
+}
+
+function exactInteger(raw: string, value: number): bigint | null {
+  if (!Number.isInteger(value)) return null;
+  if (/^[+-]?\d+$/.test(raw)) return BigInt(raw);
+  return BigInt(value);
+}
+
+function numberCell(raw: string, value: number): Cell {
+  return {
+    kind: "number",
+    value,
+    integer: exactInteger(raw, value),
+    decimals: fixedDecimals(raw),
+  };
+}
+
+function toNumberCell(value: SqlValue): Cell | null {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
+    return numberCell(String(value), value);
+  }
+  if (typeof value === "bigint") {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return null;
+    return { kind: "number", value: numeric, integer: value, decimals: 0 };
+  }
   if (typeof value === "string") {
     const trimmed = value.trim();
     if (NUMERIC_RE.test(trimmed)) {
       const parsed = Number(trimmed);
-      return Number.isFinite(parsed) ? parsed : null;
+      if (Number.isFinite(parsed)) return numberCell(trimmed, parsed);
     }
   }
   return null;
@@ -62,8 +95,8 @@ function toNumber(value: SqlValue): number | null {
 
 function normalizeCell(value: SqlValue): Cell {
   if (value === null) return { kind: "null" };
-  const numeric = toNumber(value);
-  if (numeric !== null) return { kind: "number", value: numeric };
+  const numeric = toNumberCell(value);
+  if (numeric !== null) return numeric;
   return { kind: "text", value: String(value) };
 }
 
@@ -79,10 +112,10 @@ function displayCell(cell: Cell): string {
 function cellEquals(a: Cell, b: Cell): boolean {
   if (a.kind === "null" || b.kind === "null") return a.kind === b.kind;
   if (a.kind === "number" && b.kind === "number") {
-    return (
-      Math.abs(a.value - b.value) <=
-      NUMERIC_TOLERANCE * Math.max(1, Math.abs(a.value), Math.abs(b.value))
-    );
+    if (b.integer !== null) return a.integer === b.integer;
+    const diff = Math.abs(a.value - b.value);
+    if (b.decimals !== null) return diff <= 0.5 * 10 ** -b.decimals;
+    return diff <= RELATIVE_FALLBACK_TOLERANCE * Math.max(Math.abs(a.value), Math.abs(b.value));
   }
   if (a.kind !== b.kind) return false;
   return a.kind === "text" && b.kind === "text" && a.value === b.value;
