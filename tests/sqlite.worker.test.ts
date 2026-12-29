@@ -76,6 +76,26 @@ describe("SQLite worker seed replacement", () => {
     });
   });
 
+  it("keeps a learner's open transaction after a failed query", async () => {
+    const send = await startWorker();
+    await send({ op: "run", sql: "CREATE TABLE t (a);" });
+    await send({ op: "run", sql: "BEGIN;" });
+    await send({ op: "run", sql: "INSERT INTO t VALUES (1);" });
+    const failed = await send({ op: "run", sql: "SELECT * FROM t WHERE typo;" });
+    expect(failed).toMatchObject({
+      ok: true,
+      result: { kind: "error", message: expect.stringContaining("no such column") },
+    });
+    expect(await send({ op: "run", sql: "COMMIT;" })).toMatchObject({
+      ok: true,
+      result: { kind: "ok" },
+    });
+    expect(await send({ op: "run", sql: "SELECT a FROM t;" })).toMatchObject({
+      ok: true,
+      result: { rows: [[1]] },
+    });
+  });
+
   it("runs the next queued request after a failed one", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const send = await startWorker();

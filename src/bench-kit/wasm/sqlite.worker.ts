@@ -73,6 +73,7 @@ async function getDb(): Promise<DbLike> {
 async function run(sql: string): Promise<Outcome> {
   const sqlite3Static = await sqlite3();
   const database = await getDb();
+  const wasAutocommit = sqlite3Static.capi.sqlite3_get_autocommit(database.pointer);
   const t0 = performance.now();
   const columns: string[] = [];
   const collected: SqlValue[][] = [];
@@ -86,7 +87,7 @@ async function run(sql: string): Promise<Outcome> {
   } catch (err) {
     const message = (err as Error)?.message ?? String(err);
     try {
-      if (!sqlite3Static.capi.sqlite3_get_autocommit(database.pointer)) {
+      if (wasAutocommit && !sqlite3Static.capi.sqlite3_get_autocommit(database.pointer)) {
         database.exec({ sql: "ROLLBACK;", rowMode: "array" });
       }
     } catch (rollbackErr) {
