@@ -3,7 +3,8 @@ import type { Expectation } from "../src/bench-kit/verify";
 
 type Request =
   | { op: "load"; statements: string[] }
-  | { op: "run"; sql: string; expect?: Expectation };
+  | { op: "run"; sql: string; expect?: Expectation }
+  | { op: "check"; sql: string; expect?: Expectation };
 
 async function startWorker() {
   const postMessage = vi.fn();
@@ -117,6 +118,63 @@ describe("SQLite worker seed replacement", () => {
       },
     });
     expect(reply.result.rows).toHaveLength(500);
+  });
+
+  it("checks against the original seed after the learner mutates their database", async () => {
+    const send = await startWorker();
+    await send(seed);
+    await send({ op: "run", sql: "DELETE FROM books;" });
+    expect(await send(read)).toMatchObject({ ok: true, result: { rows: [] } });
+
+    const checked = await send({
+      op: "check",
+      sql: "SELECT id FROM books;",
+      expect: { rows: [[42]] },
+    });
+    expect(checked).toMatchObject({
+      ok: true,
+      result: { kind: "ok", rows: [[42]], match: { ok: true } },
+    });
+    expect(await send(read)).toMatchObject({ ok: true, result: { rows: [] } });
+  });
+
+  it("does not apply a mutation from Check to the learner's database", async () => {
+    const send = await startWorker();
+    await send(seed);
+    await send({ op: "run", sql: "INSERT INTO books VALUES (7);" });
+
+    const checked = await send({ op: "check", sql: "DELETE FROM books;" });
+    expect(checked).toMatchObject({ ok: true, result: { kind: "ok" } });
+    expect(await send({ op: "run", sql: "SELECT id FROM books ORDER BY id;" })).toMatchObject({
+      ok: true,
+      result: { rows: [[7], [42]] },
+    });
+  });
+
+  it("grades Check's full result before capping rows at 500", async () => {
+    const send = await startWorker();
+    await send(seed);
+    const rows = Array.from({ length: 600 }, (_, i) => [i]);
+    const reply = await send({
+      op: "check",
+      sql: "WITH RECURSIVE n(x) AS (SELECT 0 UNION ALL SELECT x + 1 FROM n WHERE x < 599) SELECT x FROM n;",
+      expect: { rows },
+    });
+    expect(reply).toMatchObject({
+      ok: true,
+      result: { kind: "ok", truncated: true, rowCount: 600, match: { ok: true } },
+    });
+    expect(reply.result.rows).toHaveLength(500);
+  });
+
+  it("serializes Check behind a queued load", async () => {
+    const send = await startWorker();
+    const [loaded, checked] = await Promise.all([
+      send(seed),
+      send({ op: "check", sql: "SELECT id FROM books;", expect: { rows: [[42]] } }),
+    ]);
+    expect(loaded).toMatchObject({ ok: true });
+    expect(checked).toMatchObject({ ok: true, result: { rows: [[42]], match: { ok: true } } });
   });
 
   it("runs the next queued request after a failed one", async () => {

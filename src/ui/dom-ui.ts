@@ -1,5 +1,5 @@
 import type { Outcome, QueryOutcome } from "../bench-kit/engine";
-import type { BenchUi } from "../bench-kit/bench";
+import type { BenchAction, BenchUi } from "../bench-kit/bench";
 import type { StepVerdict } from "../bench-kit/problem";
 import { formatCount } from "../bench-kit/format";
 import { explainSqlError, type ErrorContext } from "../bench-kit/error-help";
@@ -12,12 +12,14 @@ import { explainSqlError, type ErrorContext } from "../bench-kit/error-help";
  */
 export class DomUi implements BenchUi {
   private readonly runButton: HTMLButtonElement;
+  private readonly checkButton: HTMLButtonElement | null;
   private readonly results: HTMLElement;
   private readonly statusbar: HTMLElement;
   /** Problem verdict surface (LEARN-236); null when the host renders
       its own verdict (BenchUi.showVerdict is optional). */
   private readonly verdict: HTMLElement | null;
   private running = false;
+  private runningAction: BenchAction = "run";
   private blocked = false;
   private failed = false;
 
@@ -28,24 +30,34 @@ export class DomUi implements BenchUi {
     verdict?: HTMLElement,
     /** Live schema snapshot for did-you-mean suggestions on SQL errors. */
     private readonly errorContext?: () => ErrorContext,
+    checkButton?: HTMLButtonElement,
   ) {
     this.runButton = runButton;
     this.results = results;
     this.statusbar = statusbar;
     this.verdict = verdict ?? null;
+    this.checkButton = checkButton ?? null;
   }
 
   private syncRunButton(): void {
-    this.runButton.disabled = this.running || this.blocked || this.failed;
-    this.runButton.textContent = this.running ? "Running…" : "▸ Run query";
+    const disabled = this.running || this.blocked || this.failed;
+    this.runButton.disabled = disabled;
+    this.runButton.textContent =
+      this.running && this.runningAction === "run" ? "Running…" : "▸ Run query";
+    if (this.checkButton) {
+      this.checkButton.disabled = disabled;
+      this.checkButton.textContent =
+        this.running && this.runningAction === "check" ? "Checking…" : "Check answer";
+    }
   }
 
-  setRunning(running: boolean): void {
+  setRunning(running: boolean, action: BenchAction = "run"): void {
     this.running = running;
+    if (running) this.runningAction = action;
     this.syncRunButton();
     if (running) {
       this.results.setAttribute("aria-busy", "true");
-      this.setStatus("Running…");
+      this.setStatus(action === "check" ? "Checking…" : "Running…");
     } else {
       this.results.removeAttribute("aria-busy");
     }
@@ -87,6 +99,12 @@ export class DomUi implements BenchUi {
       detail.className = "verdict-detail";
       detail.textContent = verdict.detail;
       box.append(detail);
+    }
+    if (verdict.note) {
+      const note = document.createElement("span");
+      note.className = "verdict-note";
+      note.textContent = verdict.note;
+      box.append(note);
     }
     this.verdict.replaceChildren(box);
     this.verdict.hidden = false;

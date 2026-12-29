@@ -298,9 +298,10 @@
       <h2 id="problems">Graded problems: verify what learners write</h2>
       <p class="desc">
         Give an embed a <code>test</code> — JSON rows — and it becomes a graded problem: the child
-        text is the prompt, and every attempt gets a verdict. The learner is judged on their
-        <em>result</em>, not their query text — any correct query passes. Row order doesn't matter
-        unless the lesson is about ordering. This one is live — solve it:
+        text is the prompt. Run stays exploratory; <strong>Check answer</strong> (or
+        Ctrl/Cmd+Shift+Enter) grades the attempt against the original seed data. The learner is
+        judged on their <em>result</em>, not their query text — any correct query passes. Row order
+        doesn't matter unless the lesson is about ordering. This one is live — solve it:
       </p>
       <div class="demo-frame"><sql-workbench id="problem-demo" namespace="docs-problem" mode="card" dataset="ecommerce"
         concept="group-by" label="Orders per region"
@@ -309,9 +310,9 @@
         Omit <code>sql</code> for a recall problem — the learner writes from memory and the same
         test grades the result. Navigation between problems stays out of the component: hosts
         swap the slot with <code>setProblem()</code> (agent-driven teaching) or render more embeds.
-        Every graded attempt also journals a <code>step</code> event — <code>title</code>,
-        <code>concept</code>, <code>outcome</code> — so a host can see what was practiced, and who
-        ran it (<code>actor: "learner" | "agent"</code>).
+        Every Check journals a <code>step</code> event — <code>title</code>, <code>concept</code>,
+        <code>outcome</code> — alongside the query event, so a host can see what was practiced, and
+        who ran it (<code>actor: "learner" | "agent"</code>).
       </p>
 
       <h2 id="errors">Mistakes become explanations</h2>
@@ -344,9 +345,9 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
         Tokens exist for every surface color, the SQL syntax palette, and fonts
         (<code>--wb-bg</code>, <code>--wb-surface</code>, <code>--wb-accent</code>,
         <code>--wb-kw</code>, <code>--wb-str</code>, <code>--wb-num</code>, <code>--wb-mono</code>, …).
-        Styleable parts: <code>editor</code>, <code>run-button</code>, <code>reset-button</code>,
-        <code>results</code>, <code>schema</code>, <code>diagram</code>, <code>history</code>,
-        <code>statusbar</code>.
+        Styleable parts: <code>editor</code>, <code>run-button</code>, <code>check-button</code>,
+        <code>reset-button</code>, <code>results</code>, <code>schema</code>, <code>diagram</code>,
+        <code>history</code>, <code>statusbar</code>.
       </p>
 
       <h2 id="data">Each instance keeps its own data</h2>
@@ -424,8 +425,9 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
 
       <h2 id="journal">Watch what learners run</h2>
       <p class="desc">
-        Every query, import, reset, and graded attempt is journaled. Get them live as DOM events,
-        read the whole journal on demand, or export it as Markdown:
+        Every query, import, reset, and Check attempt is journaled. A <code>query</code> event is
+        any Run or Check; a <code>step</code> event is a Check attempt only. Get them live as DOM
+        events, read the whole journal on demand, or export it as Markdown:
       </p>
 <pre data-copy><code>bench.addEventListener("workbench-event", (e) =&gt; {
   // e.detail: { type: "query" | "step" | "dataset-reset" | "csv-import" | "csv-import-removed", sql, ok, rows, ms, error … }
@@ -441,12 +443,12 @@ const md = await bench.exportMarkdown();  // paste-ready practice log</code></pr
             <code>namespace</code>, <code>dataset</code>, <code>sql</code> are read at connect.</p>
           <table>
             <tr><th>Attribute</th><th>Effect</th></tr>
-            <tr><td><code>mode="card"</code></td><td>editor + Run/Reset only</td></tr>
+            <tr><td><code>mode="card"</code></td><td>editor + Run/Check/Reset only</td></tr>
             <tr><td><code>theme</code></td><td><code>light</code> / <code>dark</code> override; else follows the page</td></tr>
             <tr><td><code>namespace</code></td><td>private journal + imported tables</td></tr>
             <tr><td><code>dataset</code></td><td>named dataset instead of the built-in demo</td></tr>
             <tr><td><code>sql</code></td><td>boot-time editor prefill</td></tr>
-            <tr><td><code>test</code></td><td>JSON rows — grades every attempt (pass/miss verdict)</td></tr>
+            <tr><td><code>test</code></td><td>JSON rows — Check answer grades against the original seed data (pass/miss verdict)</td></tr>
             <tr><td><code>concept</code></td><td>free grouping tag, carried on journal events</td></tr>
             <tr><td><code>label</code></td><td>problem title for journals and history</td></tr>
           </table>
@@ -455,9 +457,9 @@ const md = await bench.exportMarkdown();  // paste-ready practice log</code></pr
           <p class="desc"><strong>Methods &amp; events</strong></p>
           <table>
             <tr><th>Member</th><th>What it does</th></tr>
-            <tr><td><code>run(sql)</code></td><td>fills the editor, executes, journals</td></tr>
+            <tr><td><code>run(sql)</code></td><td>fills the editor, executes, journals a query only (never grades)</td></tr>
             <tr><td><code>setProblem(p)</code></td><td>swap the problem slot (agent navigation)</td></tr>
-            <tr><td><code>runGraded(sql, opts)</code></td><td>run + verdict in one call, attributed</td></tr>
+            <tr><td><code>runGraded(sql, opts)</code></td><td>Check answer + verdict in one call, attributed</td></tr>
             <tr><td><code>loadedProblem</code></td><td>the loaded problem, or null</td></tr>
             <tr><td><code>reset()</code></td><td>restores the dataset's seed data</td></tr>
             <tr><td><code>events()</code></td><td>journal entries, newest first</td></tr>

@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { Bench, mutatesData, type BenchUi } from "../src/bench-kit/bench";
+import { Bench, DIRTY_CHECK_NOTE, mutatesData, type BenchUi } from "../src/bench-kit/bench";
 import { FakeEngine, errorOutcome, okOutcome } from "../src/bench-kit/fake-engine";
 import type { Problem, StepVerdict } from "../src/bench-kit/problem";
 
-function recordingUi(): { ui: BenchUi; events: string[]; outcomes: unknown[] } {
+function recordingUi(): { ui: BenchUi; events: string[]; outcomes: unknown[]; verdicts: (StepVerdict | undefined)[] } {
   const events: string[] = [];
   const outcomes: unknown[] = [];
+  const verdicts: (StepVerdict | undefined)[] = [];
   return {
     events,
     outcomes,
+    verdicts,
     ui: {
       setRunning(running) {
         events.push(running ? "running" : "idle");
@@ -16,6 +18,10 @@ function recordingUi(): { ui: BenchUi; events: string[]; outcomes: unknown[] } {
       showOutcome(outcome) {
         events.push("outcome");
         outcomes.push(outcome);
+      },
+      showVerdict(verdict) {
+        events.push("verdict");
+        verdicts.push(verdict);
       },
     },
   };
@@ -31,7 +37,7 @@ describe("Bench orchestrator", () => {
 
     expect(outcome).toMatchObject({ kind: "ok", rowCount: 1 });
     expect(engine.calls).toEqual(["SELECT id FROM customers"]);
-    expect(events).toEqual(["running", "outcome", "idle"]);
+    expect(events).toEqual(["running", "outcome", "verdict", "idle"]);
   });
 
   it("surfaces engine errors as outcomes instead of throwing", async () => {
@@ -123,75 +129,168 @@ describe("Bench dirty tracking", () => {
   });
 });
 
-describe("Bench problem slot (LEARN-236)", () => {
-  function verdictRecordingUi() {
-    const rec = recordingUi();
-    const verdicts: (StepVerdict | undefined)[] = [];
-    rec.ui.showVerdict = (v) => verdicts.push(v);
-    return { ...rec, verdicts };
-  }
-
+describe("Bench run path (exploration)", () => {
   const problem: Problem = {
     title: "Books nobody reviewed",
     concept: "left-join",
     test: { rows: [["The Pragmatic Programmer"]] },
   };
 
-  it("grades a matching attempt as pass", async () => {
-    const engine = new FakeEngine(() =>
-      okOutcome({ columns: ["title"], rows: [["The Pragmatic Programmer"]] }));
-    const { ui, verdicts } = verdictRecordingUi();
+  it("does not grade, request a match, or mark dirty on a Run", async () => {
+    const engine = new FakeEngine(() => okOutcome({ columns: ["title"], rows: [["The Pragmatic Programmer"]] }));
+    const { ui, verdicts } = recordingUi();
     const bench = new Bench(engine, ui);
     bench.setProblem(problem);
+    verdicts.length = 0;
 
-    await bench.submit("SELECT b.title FROM books b ...");
-    // setProblem fired an initial clear (undefined); the run graded pass.
-    expect(verdicts.filter((v) => v !== undefined)).toEqual([{ outcome: "pass" }]);
+    const outcome = await bench.submit("SELECT title FROM books");
+
+    expect(outcome).toMatchObject({ kind: "ok" });
+    expect(engine.calls).toEqual(["SELECT title FROM books"]);
+    expect(engine.runOptions).toEqual([undefined]);
+    expect(engine.checkCalls).toEqual([]);
+    expect(verdicts).toEqual([undefined]);
+    expect(bench.dirtySinceSeed).toBe(false);
+  });
+
+  it("clears a verdict produced by an earlier Check", async () => {
+    const engine = new FakeEngine(() => okOutcome({ columns: ["title"], rows: [["The Pragmatic Programmer"]] }));
+    const { ui, verdicts } = recordingUi();
+    const bench = new Bench(engine, ui);
+    bench.setProblem(problem);
+    await bench.check("SELECT title FROM books");
+    expect(verdicts[verdicts.length - 1]).toMatchObject({ outcome: "pass" });
+
+    await bench.submit("SELECT 'another'");
+    expect(verdicts[verdicts.length - 1]).toBeUndefined();
+  });
+});
+
+describe("Bench Check answer (original data)", () => {
+  const problem: Problem = {
+    title: "Books nobody reviewed",
+    concept: "left-join",
+    test: { rows: [["The Pragmatic Programmer"]] },
+  };
+
+  it("runs through engine.check with expect and grades a pass", async () => {
+    const engine = new FakeEngine(
+      () => okOutcome({ columns: ["title"], rows: [["Run result"]] }),
+      () => okOutcome({ columns: ["title"], rows: [["The Pragmatic Programmer"]] }),
+    );
+    const { ui, events, verdicts } = recordingUi();
+    const bench = new Bench(engine, ui);
+    bench.setProblem(problem);
+    verdicts.length = 0;
+    events.length = 0;
+
+    const result = await bench.check("SELECT b.title FROM books b ...");
+
+    expect(result).toMatchObject({ outcome: { kind: "ok" }, verdict: { outcome: "pass" } });
+    expect(engine.checkCalls).toEqual(["SELECT b.title FROM books b ..."]);
+    expect(engine.checkOptions).toEqual([{ expect: problem.test }]);
+    expect(engine.runCalls).toEqual([]);
+    expect(verdicts).toEqual([{ outcome: "pass" }]);
+    expect(events).toEqual(["running", "outcome", "verdict", "idle"]);
     expect(bench.currentProblem).toBe(problem);
   });
 
   it("grades a wrong attempt as miss with the comparator's detail", async () => {
     const engine = new FakeEngine(() => okOutcome({ columns: ["title"], rows: [["Wrong Book"]] }));
-    const { ui, verdicts } = verdictRecordingUi();
+    const { ui, verdicts } = recordingUi();
     const bench = new Bench(engine, ui);
     bench.setProblem(problem);
 
-    await bench.submit("SELECT 'Wrong Book'");
-    const graded = verdicts.filter((v) => v !== undefined);
-    expect(graded).toHaveLength(1);
-    const verdict = graded[0];
-    expect(verdict?.outcome).toBe("miss");
-    expect(verdict?.outcome === "miss" && verdict.detail).toContain("row 1 differs");
+    const result = await bench.check("SELECT 'Wrong Book'");
+
+    expect(result?.verdict?.outcome).toBe("miss");
+    expect(result?.verdict?.outcome === "miss" && result.verdict.detail).toContain("row 1 differs");
+    expect(verdicts.filter((v) => v !== undefined)).toEqual([result?.verdict]);
   });
 
   it("clears the verdict when a new problem is set — a swapped slot starts fresh", async () => {
     const engine = new FakeEngine(() => okOutcome({ columns: ["title"], rows: [["Wrong Book"]] }));
-    const { ui, verdicts } = verdictRecordingUi();
+    const { ui, verdicts } = recordingUi();
     const bench = new Bench(engine, ui);
     bench.setProblem(problem);
-    await bench.submit("SELECT 'Wrong Book'");
+    await bench.check("SELECT 'Wrong Book'");
     expect(verdicts[verdicts.length - 1]?.outcome).toBe("miss");
 
     bench.setProblem({ test: { rows: [] } });
     expect(verdicts[verdicts.length - 1]).toBeUndefined();
   });
 
-  it("does not grade when no problem is set — the plain query runner is untouched", async () => {
+  it("does not grade when no problem is set — Check runs without expect", async () => {
     const engine = new FakeEngine(() => okOutcome({ columns: ["id"], rows: [[1]] }));
-    const { ui, verdicts } = verdictRecordingUi();
+    const { ui, verdicts } = recordingUi();
     const bench = new Bench(engine, ui);
 
-    await bench.submit("SELECT 1");
-    expect(verdicts).toEqual([]);
+    const result = await bench.check("SELECT 1");
+
+    expect(result).toMatchObject({ outcome: { kind: "ok" } });
+    expect(result?.verdict).toBeUndefined();
+    expect(engine.checkCalls).toEqual(["SELECT 1"]);
+    expect(engine.checkOptions).toEqual([undefined]);
+    expect(verdicts).toEqual([undefined]);
   });
 
   it("grades an expected-error problem on the verbatim engine message", async () => {
     const engine = new FakeEngine(() => errorOutcome("no such column: regon"));
-    const { ui, verdicts } = verdictRecordingUi();
+    const { ui, verdicts } = recordingUi();
     const bench = new Bench(engine, ui);
     bench.setProblem({ test: { rows: [], error: "no such column" } });
 
-    await bench.submit("SELECT regon");
+    await bench.check("SELECT regon");
     expect(verdicts.filter((v) => v !== undefined)).toEqual([{ outcome: "pass" }]);
+  });
+
+  it("adds the dirty-copy note when the learner's data changed, without touching dirty state", async () => {
+    const engine = new FakeEngine(() => okOutcome({ columns: ["title"], rows: [["The Pragmatic Programmer"]] }));
+    const { ui } = recordingUi();
+    const bench = new Bench(engine, ui);
+    bench.setProblem(problem);
+    await bench.submit("DELETE FROM books");
+
+    const result = await bench.check("SELECT title FROM books");
+
+    expect(result?.verdict).toMatchObject({ outcome: "pass", note: DIRTY_CHECK_NOTE });
+    expect(bench.dirtySinceSeed).toBe(true);
+  });
+
+  it("omits the dirty-copy note when the learner's copy is still pristine", async () => {
+    const engine = new FakeEngine(() => okOutcome({ columns: ["title"], rows: [["The Pragmatic Programmer"]] }));
+    const { ui } = recordingUi();
+    const bench = new Bench(engine, ui);
+    bench.setProblem(problem);
+
+    const result = await bench.check("SELECT title FROM books");
+
+    expect(result?.verdict).toEqual({ outcome: "pass" });
+  });
+
+  it("ignores blank Check queries without touching engine or UI", async () => {
+    const engine = new FakeEngine(() => okOutcome({ columns: [], rows: [] }));
+    const { ui, events } = recordingUi();
+    const bench = new Bench(engine, ui);
+    bench.setProblem(problem);
+    events.length = 0;
+
+    expect(await bench.check("   ")).toBeUndefined();
+    expect(engine.checkCalls).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  it("returns to idle even when Check's engine rejects unexpectedly", async () => {
+    const engine = new FakeEngine(
+      () => okOutcome({ columns: [], rows: [] }),
+      () => Promise.reject(new Error("worker gone")),
+    );
+    const { ui, events } = recordingUi();
+    const bench = new Bench(engine, ui);
+    bench.setProblem(problem);
+    events.length = 0;
+
+    await expect(bench.check("SELECT 1")).rejects.toThrow("worker gone");
+    expect(events).toEqual(["running", "idle"]);
   });
 });

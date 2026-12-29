@@ -12,7 +12,8 @@ import { matchExpectation, type Expectation } from "../verify";
 
 type WorkerRequest =
   | { id: number; op: "load"; statements: string[] }
-  | { id: number; op: "run"; sql: string; expect?: Expectation };
+  | { id: number; op: "run"; sql: string; expect?: Expectation }
+  | { id: number; op: "check"; sql: string; expect?: Expectation };
 
 interface DbLike {
   pointer: number;
@@ -45,6 +46,8 @@ function sqlite3(): Promise<Sqlite3Static> {
 
 let db: DbLike | null = null;
 
+let seedStatements: string[] = [];
+
 function newMemoryDb(sqlite3Static: Sqlite3Static): DbLike {
   return new sqlite3Static.oo1.DB({ filename: ":memory:", flags: "c" });
 }
@@ -52,17 +55,10 @@ function newMemoryDb(sqlite3Static: Sqlite3Static): DbLike {
 /** Publish the new database only after every seed statement succeeds. */
 async function load(statements: string[]): Promise<void> {
   const sqlite3Static = await sqlite3();
-  const next = newMemoryDb(sqlite3Static);
-  try {
-    for (const statement of statements) {
-      next.exec({ sql: statement, rowMode: "array" });
-    }
-  } catch (err) {
-    next.close();
-    throw err;
-  }
+  const next = seedDatabase(sqlite3Static, statements);
   db?.close();
   db = next;
+  seedStatements = [...statements];
 }
 
 async function getDb(): Promise<DbLike> {
@@ -71,9 +67,25 @@ async function getDb(): Promise<DbLike> {
   return db;
 }
 
-async function run(sql: string, expect?: Expectation): Promise<Outcome> {
-  const sqlite3Static = await sqlite3();
-  const database = await getDb();
+function seedDatabase(sqlite3Static: Sqlite3Static, statements: string[]): DbLike {
+  const database = newMemoryDb(sqlite3Static);
+  try {
+    for (const statement of statements) {
+      database.exec({ sql: statement, rowMode: "array" });
+    }
+    return database;
+  } catch (err) {
+    database.close();
+    throw err;
+  }
+}
+
+async function executeOnDb(
+  sqlite3Static: Sqlite3Static,
+  database: DbLike,
+  sql: string,
+  expect?: Expectation,
+): Promise<Outcome> {
   const wasAutocommit = sqlite3Static.capi.sqlite3_get_autocommit(database.pointer);
   const t0 = performance.now();
   const columns: string[] = [];
@@ -118,12 +130,30 @@ async function run(sql: string, expect?: Expectation): Promise<Outcome> {
   return outcome;
 }
 
+async function run(sql: string, expect?: Expectation): Promise<Outcome> {
+  const sqlite3Static = await sqlite3();
+  const database = await getDb();
+  return executeOnDb(sqlite3Static, database, sql, expect);
+}
+
+async function check(sql: string, expect?: Expectation): Promise<Outcome> {
+  const sqlite3Static = await sqlite3();
+  const database = seedDatabase(sqlite3Static, seedStatements);
+  try {
+    return await executeOnDb(sqlite3Static, database, sql, expect);
+  } finally {
+    database.close();
+  }
+}
+
 async function handle(request: WorkerRequest): Promise<void> {
   try {
     const result =
       request.op === "load"
         ? await load(request.statements)
-        : await run(request.sql, request.expect);
+        : request.op === "check"
+          ? await check(request.sql, request.expect)
+          : await run(request.sql, request.expect);
     self.postMessage({ id: request.id, ok: true, result });
   } catch (err) {
     // Infrastructural failure (WASM init, crashed DB) — distinct from a

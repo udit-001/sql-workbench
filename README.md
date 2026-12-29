@@ -23,7 +23,7 @@ One script, one element. ~1.5 MB (614 KB gzipped), zero side requests — the SQ
 
 - **Run real SQL** — full SQLite via WebAssembly. Window functions, CTEs, joins.
 - **Learn from mistakes** — errors explained in plain language; mistyped columns get suggestions.
-- **Verify attempts** — pose problems with a `test`; every attempt gets a pass/miss verdict.
+- **Verify attempts** — pose problems with a `test`; Run explores without grading, and **Check answer** grades the attempt against the original data.
 - **See the schema** — sidebar lists tables and columns; diagram draws foreign-key relationships.
 - **Import CSVs** — drag a file, query it like any table. persisted across sessions.
 - **Keep a journal** — every run saved to history; export as Markdown when done.
@@ -38,7 +38,7 @@ One script, one element. ~1.5 MB (614 KB gzipped), zero side requests — the SQ
 | `namespace` | any name | private journal + imported tables |
 | `dataset` | fixture id | load a named dataset (see below) |
 | `sql` | SQL text | boot-time editor prefill |
-| `test` | JSON rows | graded problem slot; attempts are compared against these rows — order-insensitive unless the problem is about ordering |
+| `test` | JSON rows | graded problem slot; Check answer compares these rows against the original seed data — order-insensitive unless the problem is about ordering |
 | `concept` | any tag | free grouping string, carried on journal events |
 | `label` | short title | problem title for journals and history |
 | `autofocus` | boolean | focus editor after boot; off by default |
@@ -54,8 +54,11 @@ Child text is the problem prompt (plain, visible even without the script):
 ```
 
 Omit `sql` for a recall problem — the learner writes from memory and the
-same test grades the result. There is no problem list or progression UI
-in the component; hosts drive navigation via `setProblem()`:
+same test grades the result. With a problem loaded, **Run** stays exploratory
+(journals a `query` event only, never shows a verdict), while **Check answer**
+(or Ctrl/Cmd+Shift+Enter) grades against a throwaway copy of the original seed
+data and journals both the query and the `step` event. There is no problem
+list or progression UI in the component; hosts drive navigation via `setProblem()`:
 
 ## Fixtures
 
@@ -101,20 +104,24 @@ The `id` must match the filename stem. The `reset.sql` runs on every load and Re
 ```js
 const bench = document.querySelector("sql-workbench");
 
-await bench.run("SELECT * FROM orders LIMIT 5");  // → Outcome, journaled
+await bench.run("SELECT * FROM orders LIMIT 5");  // → Outcome, journaled as a query (never grades)
 await bench.reset();                               // re-seed the dataset
 const md = await bench.exportMarkdown();           // session journal as Markdown
 const events = await bench.events();               // journal entries, newest first
 bench.setTheme("dark");
 
-// Problem slot: agent-driven navigation + graded runs
+// Problem slot: agent-driven navigation + Check answer
 bench.setProblem({ title: "Ratings per title", concept: "aggregate-null",
                    prompt: "Average stars per title.", test: { rows: [["Database Internals", 4.5]] } });
 const { outcome, verdict } = await bench.runGraded("SELECT ...", { actor: "agent" });
+// runGraded() is the API form of Check answer: it grades against the original
+// seed data and journals a query plus a step event.
 bench.loadedProblem;                               // the Problem or null
 
 bench.addEventListener("workbench-event", (e) => {
   // e.detail: { type: "query" | "step" | "dataset-reset" | "csv-import" | "csv-import-removed", ... }
+  // Journal semantics: query = any Run/Check; step = a Check attempt only
+  // (title, concept, outcome, actor). Run never writes a step event.
 });
 
 // Agent-driven navigation: swap the problem slot. Not journaled.
@@ -141,7 +148,7 @@ Three layers:
    }
    ```
 
-3. **Parts** — `editor`, `run-button`, `reset-button`, `results`, `schema`, `diagram`, `history`, `statusbar`.
+3. **Parts** — `editor`, `run-button`, `check-button`, `reset-button`, `results`, `schema`, `diagram`, `history`, `statusbar`.
 
 ## Data & privacy
 

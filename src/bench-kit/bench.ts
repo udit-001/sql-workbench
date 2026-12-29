@@ -6,14 +6,24 @@ import { gradeProblem } from "./problem";
  * DOM-free port the Bench orchestrator drives. The real implementation
  * renders into the page; tests substitute an in-memory recorder.
  */
+export type BenchAction = "run" | "check";
+
 export interface BenchUi {
-  /** Toggled around each run so the surface can show busy state. */
-  setRunning(running: boolean): void;
-  /** Receives exactly one outcome per completed run. */
+  /** Toggled around each run/check so the surface can show busy state. */
+  setRunning(running: boolean, action?: BenchAction): void;
+  /** Receives exactly one outcome per completed run/check. */
   showOutcome(outcome: Outcome): void;
-  /** Receives the problem verdict after a graded run (undefined when
-      no problem is set — the plain query runner). */
+  /** Receives the problem verdict after a Check (undefined clears it when
+      no problem is set or a Run replaces an old verdict). */
   showVerdict?(verdict: StepVerdict | undefined): void;
+}
+
+export const DIRTY_CHECK_NOTE =
+  "Checked against the original data. You've changed your copy; Reset data to see the same result.";
+
+export interface CheckResult {
+  outcome: Outcome;
+  verdict?: StepVerdict;
 }
 
 /**
@@ -190,6 +200,9 @@ export class Bench {
    * Submit the current query. Blank queries are a no-op (returns
    * undefined). Unexpected engine failures (crashed worker etc.) reject —
    * they are infrastructure errors, not learner-visible SQL errors.
+   *
+   * Run is exploration only: it never passes the problem test to the
+   * engine, never grades, and clears any verdict left by an earlier Check.
    */
   async submit(sql: string): Promise<Outcome | undefined> {
     const query = sql.trim();
@@ -199,18 +212,44 @@ export class Bench {
     // multi-statement script may still have applied its early statements.
     if (mutatesData(query)) this.dirty = true;
 
-    this.ui.setRunning(true);
+    this.ui.setRunning(true, "run");
     try {
-      const outcome = await this.engine.run(
+      const outcome = await this.engine.run(query);
+      this.ui.showOutcome(outcome);
+      this.ui.showVerdict?.(undefined);
+      return outcome;
+    } finally {
+      this.ui.setRunning(false);
+    }
+  }
+
+  /**
+   * Check the current query against the original seed data. Blank queries
+   * are a no-op. The engine runs a throwaway database, so Check never
+   * dirties the learner's copy; a loaded problem is graded from that run
+   * and the verdict notes when the learner's copy has diverged.
+   */
+  async check(sql: string): Promise<CheckResult | undefined> {
+    const query = sql.trim();
+    if (!query) return undefined;
+
+    const loadedProblem = this.problem;
+    const dirty = this.dirty;
+    this.ui.setRunning(true, "check");
+    try {
+      const outcome = await this.engine.check(
         query,
-        this.problem ? { expect: this.problem.test } : undefined,
+        loadedProblem ? { expect: loadedProblem.test } : undefined,
       );
       this.ui.showOutcome(outcome);
-      if (this.problem) {
-        const { verdict } = gradeProblem(this.problem, outcome);
-        this.ui.showVerdict?.(verdict);
+      if (!loadedProblem) {
+        this.ui.showVerdict?.(undefined);
+        return { outcome };
       }
-      return outcome;
+      const { verdict } = gradeProblem(loadedProblem, outcome);
+      const shown = dirty ? { ...verdict, note: DIRTY_CHECK_NOTE } : verdict;
+      this.ui.showVerdict?.(shown);
+      return { outcome, verdict: shown };
     } finally {
       this.ui.setRunning(false);
     }

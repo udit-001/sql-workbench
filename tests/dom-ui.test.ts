@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DomUi } from "../src/ui/dom-ui";
+import type { Outcome } from "../src/bench-kit/engine";
+import { DIRTY_CHECK_NOTE } from "../src/bench-kit/bench";
+
+class FakeElement {
+  className = "";
+  hidden = false;
+  disabled = false;
+  textContent = "";
+  title = "";
+  readonly style: Record<string, string> = {};
+  readonly children: FakeElement[] = [];
+  readonly attrs = new Map<string, string>();
+
+  append(...children: FakeElement[]): void {
+    this.children.push(...children);
+  }
+
+  replaceChildren(...children: FakeElement[]): void {
+    this.children.length = 0;
+    this.append(...children);
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attrs.set(name, value);
+  }
+
+  removeAttribute(name: string): void {
+    this.attrs.delete(name);
+  }
+}
+
+const previousDocument = (globalThis as { document?: unknown }).document;
+
+beforeEach(() => {
+  (globalThis as { document: unknown }).document = {
+    createElement: () => new FakeElement(),
+    createDocumentFragment: () => new FakeElement(),
+  };
+});
+
+afterEach(() => {
+  if (previousDocument === undefined) delete (globalThis as { document?: unknown }).document;
+  else (globalThis as { document?: unknown }).document = previousDocument;
+});
+
+function setupUi() {
+  const runButton = new FakeElement() as unknown as HTMLButtonElement;
+  const checkButton = new FakeElement() as unknown as HTMLButtonElement;
+  const results = new FakeElement() as unknown as HTMLElement;
+  const statusbar = new FakeElement() as unknown as HTMLElement;
+  const verdict = new FakeElement() as unknown as HTMLElement;
+  const ui = new DomUi(runButton, results, statusbar, verdict, () => ({ tables: [], columns: [] }), checkButton);
+  return { ui, runButton, checkButton, results, statusbar, verdict };
+}
+
+describe("DomUi Check answer", () => {
+  it("renders the dirty-copy note as a second line in the verdict box", () => {
+    const { ui, verdict } = setupUi();
+    ui.showVerdict({ outcome: "pass", note: DIRTY_CHECK_NOTE });
+
+    const box = (verdict as unknown as FakeElement).children[0]!;
+    const note = box.children.find((child) => child.className === "verdict-note");
+    expect(note?.textContent).toBe(DIRTY_CHECK_NOTE);
+    expect((verdict as unknown as FakeElement).hidden).toBe(false);
+  });
+
+  it("clears the verdict box when showVerdict(undefined) is called", () => {
+    const { ui, verdict } = setupUi();
+    ui.showVerdict({ outcome: "miss", detail: "row 1 differs" });
+    ui.showVerdict(undefined);
+
+    expect((verdict as unknown as FakeElement).hidden).toBe(true);
+    expect((verdict as unknown as FakeElement).children).toEqual([]);
+  });
+
+  it("disables both Run and Check while a Check is in flight", () => {
+    const { ui, runButton, checkButton, statusbar } = setupUi();
+    ui.setRunning(true, "check");
+
+    expect((runButton as unknown as FakeElement).disabled).toBe(true);
+    expect((checkButton as unknown as FakeElement).disabled).toBe(true);
+    expect((checkButton as unknown as FakeElement).textContent).toBe("Checking…");
+    expect((statusbar as unknown as FakeElement).textContent).toBe("Checking…");
+
+    ui.setRunning(false);
+    expect((checkButton as unknown as FakeElement).textContent).toBe("Check answer");
+    expect((checkButton as unknown as FakeElement).disabled).toBe(false);
+  });
+
+  it("blocks both buttons when the boot or recovery state blocks the bench", () => {
+    const { ui, runButton, checkButton } = setupUi();
+    ui.setBlocked(true);
+    expect((runButton as unknown as FakeElement).disabled).toBe(true);
+    expect((checkButton as unknown as FakeElement).disabled).toBe(true);
+  });
+
+  it("shows a check outcome in the results pane", () => {
+    const { ui, results, statusbar } = setupUi();
+    const outcome: Outcome = {
+      kind: "ok",
+      columns: [],
+      rows: [],
+      rowCount: 0,
+      truncated: false,
+      ms: 1,
+    };
+    ui.showOutcome(outcome);
+    expect((results as unknown as FakeElement).children).toHaveLength(1);
+    expect((statusbar as unknown as FakeElement).textContent).toContain("statement executed");
+  });
+});

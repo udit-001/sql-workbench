@@ -13,7 +13,7 @@ function toSqlValue(cell: unknown): SqlValue {
 }
 
 function sqliteEngine(db: InstanceType<typeof sqlite.oo1.DB>): Engine {
-  return {
+  const engine: Engine = {
     async run(sql) {
       try {
         const rows = db.exec(sql, { rowMode: "array", returnValue: "resultRows" });
@@ -22,7 +22,11 @@ function sqliteEngine(db: InstanceType<typeof sqlite.oo1.DB>): Engine {
         return errorOutcome((error as Error).message);
       }
     },
+    check(sql) {
+      return engine.run(sql);
+    },
   };
+  return engine;
 }
 
 /** Canned introspection replies mimicking a real seeded SQLite database. */

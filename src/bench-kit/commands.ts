@@ -4,7 +4,7 @@
  * Pharos server) is the transport; a thin adapter binds it to
  * `handleCommand` and never knows what a command means.
  *
- *   transport receives  { id, op: "run" | "setProblem" | "reset", ... }
+ *   transport receives  { id, op: "run" | "check" | "setProblem" | "reset", ... }
  *   transport sends     { id, ok: true, ...reply } | { id, ok: false, error }
  *
  * Deep-module rules the handler enforces:
@@ -13,29 +13,29 @@
  * - The verify state-hygiene protocol (reset → run → reset) is COMPOSED
  *   by the caller as three commands; the handler executes exactly what
  *   arrives and journals everything.
- * - `run` commands default to actor "agent" — this seam exists for the
- *   agent; a learner run goes through the editor/handle directly.
+ * - `run` and `check` commands default to actor "agent" — this seam
+ *   exists for the agent; a learner run goes through the editor/handle
+ *   directly. Both go through Check (against original seed data) so
+ *   Pharos's exec/verify keep working; `check` is the explicit alias.
  * - Replies carry the full Outcome verbatim (verbatim contract) plus
  *   the step verdict when a problem is set, so the agent's exec call
  *   gets PASS/FAIL without reading the journal.
  */
 import type { Outcome } from "./engine";
 import type { Problem, StepVerdict } from "./problem";
-import { gradeProblem } from "./problem";
 import type { WorkbenchHandle } from "../app";
 import type { WorkbenchRunOptions } from "../app";
 
 /** Minimal handle surface the handler needs — a structural subset of
  *  WorkbenchHandle, so page glue can pass the real handle directly. */
 export interface CommandHandle {
-  run(sql: string, runOpts?: WorkbenchRunOptions): Promise<Outcome | undefined>;
+  runGraded(sql: string, runOpts?: WorkbenchRunOptions): Promise<{ outcome: Outcome; verdict?: StepVerdict }>;
   setProblem(problem: Problem | null): void;
   reset(): Promise<void>;
-  problem(): Problem | null;
 }
 
 export type BenchCommand =
-  | { id: string; op: "run"; sql: string; actor?: "learner" | "agent" }
+  | { id: string; op: "run" | "check"; sql: string; actor?: "learner" | "agent" }
   | { id: string; op: "setProblem"; problem: Problem | null }
   | { id: string; op: "reset" };
 
@@ -43,7 +43,7 @@ export type CommandReply =
   | {
       id: string;
       ok: true;
-      op: "run";
+      op: "run" | "check";
       /** Verbatim engine outcome (rows or the raw error message). */
       outcome: Outcome;
       /** Present when a problem slot is loaded: the graded verdict. */
@@ -54,9 +54,6 @@ export type CommandReply =
 
 export interface CommandContext {
   handle: CommandHandle;
-  /** The mount handle carries the loaded problem; the reply's verdict
-      comes from re-grading against it (pure, deterministic). */
-  currentProblem: () => Problem | null;
 }
 
 /**
@@ -67,16 +64,14 @@ export interface CommandContext {
  */
 export async function handleCommand(cmd: BenchCommand, ctx: CommandContext): Promise<CommandReply> {
   switch (cmd.op) {
-    case "run": {
+    case "run":
+    case "check": {
       try {
         const actor = cmd.actor ?? "agent"; // the command seam serves the agent
-        const outcome = await ctx.handle.run(cmd.sql, { actor });
-        if (!outcome) return { id: cmd.id, ok: false, op: "run", error: "blank query — nothing to run" };
-        const problem = ctx.currentProblem();
-        const verdict = problem ? gradeProblem(problem, outcome).verdict : undefined;
-        return { id: cmd.id, ok: true, op: "run", outcome, ...(verdict ? { verdict } : {}) };
+        const { outcome, verdict } = await ctx.handle.runGraded(cmd.sql, { actor });
+        return { id: cmd.id, ok: true, op: cmd.op, outcome, ...(verdict ? { verdict } : {}) };
       } catch (err) {
-        return { id: cmd.id, ok: false, op: "run", error: err instanceof Error ? err.message : String(err) };
+        return { id: cmd.id, ok: false, op: cmd.op, error: err instanceof Error ? err.message : String(err) };
       }
     }
     case "setProblem": {
@@ -104,7 +99,7 @@ export async function handleCommand(cmd: BenchCommand, ctx: CommandContext): Pro
 
 /**
  * Serialized command queue: commands never interleave, and the human's
- * in-flight run (already inside handle.run) is never preempted — a
+ * in-flight run/check (already inside handle.runGraded) is never preempted — a
  * command waits for its turn. The returned sender is what the transport
  * adapter binds to the relay connection.
  */

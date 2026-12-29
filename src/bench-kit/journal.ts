@@ -41,9 +41,10 @@ export interface CsvImportRemovedEvent {
   name: string;
 }
 
-/** One graded attempt on a problem slot (LEARN-236). The attempt's SQL
- *  and any verbatim error live in the paired query event; the step event
- *  carries the pedagogy: which problem, what concept, what happened. */
+/** One graded Check attempt on a problem slot (LEARN-236). The attempt's
+ *  SQL and any verbatim error live in the paired query event; the step
+ *  event carries the pedagogy: which problem, what concept, what happened.
+ *  Run (exploration) writes a query event only, never a step event. */
 export interface StepEvent {
   id: string;
   type: "step";

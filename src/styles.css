@@ -373,8 +373,9 @@ button:active {
 }
 .verdict-box {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 10px;
+  gap: 2px 10px;
   padding: 6px 10px;
   border: 1px solid var(--wb-border);
   border-radius: 8px;
@@ -397,6 +398,10 @@ button:active {
 .verdict-detail {
   color: var(--wb-muted);
 }
+.verdict-note {
+  flex-basis: 100%;
+  color: var(--wb-muted);
+}
 .run {
   background: var(--wb-accent);
   color: #fff;
@@ -411,6 +416,24 @@ button:active {
 .run:disabled {
   opacity: 0.6;
   cursor: default;
+}
+.check {
+  border: 1px solid var(--wb-accent);
+  color: var(--wb-accent);
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 4px 12px;
+  border-radius: 8px;
+}
+.check:hover:not(:disabled) {
+  background: var(--wb-surface);
+}
+.check:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.check[hidden] {
+  display: none;
 }
 .kbd-hint {
   font-size: 0.72rem;
@@ -1032,6 +1055,10 @@ table.preview-table {
 .bench[data-mode="card"] #run-btn {
   font-size: 0.78rem;
   padding: 4px 13px;
+}
+.bench[data-mode="card"] #check-btn {
+  font-size: 0.76rem;
+  padding: 3px 10px;
 }
 .bench[data-mode="card"] .editor-wrap {
   /* Fixed readable height (~8 lines): absolute-positioned layers never

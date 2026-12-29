@@ -110,9 +110,9 @@ export class SqlWorkbench extends HTMLElement {
     return this.require().problem();
   }
 
-  /** Run + grade in one call (agent exec channel, LEARN-236): the
-      outcome is verbatim; the verdict grades against the loaded problem
-      (undefined without one). */
+  /** Check answer + grade in one call (agent exec channel, LEARN-236):
+      runs against the original seed data; the outcome is verbatim; the
+      verdict grades against the loaded problem (undefined without one). */
   async runGraded(sql: string, runOpts?: WorkbenchRunOptions): Promise<{ outcome: NonNullable<Awaited<ReturnType<WorkbenchHandle["run"]>>>; verdict?: StepVerdict }> {
     return this.require().runGraded(sql, runOpts);
   }

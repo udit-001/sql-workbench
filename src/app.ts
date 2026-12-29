@@ -9,7 +9,7 @@
  * journal, schema, CSV, export — is internal.
  */
 import styles from "./styles.css?inline";
-import { Bench, mutatesData } from "./bench-kit/bench";
+import { Bench, mutatesData, type CheckResult } from "./bench-kit/bench";
 import { createCoalescedQueue } from "./bench-kit/coalesced-queue";
 import { buildImportScript, importNameKey } from "./bench-kit/csv";
 import { DatasetState } from "./bench-kit/dataset-state";
@@ -25,7 +25,7 @@ import type { Outcome } from "./bench-kit/engine";
 import type { StepVerdict } from "./bench-kit/problem";
 import { openJournal } from "./bench-kit/journal-idb";
 import type { WorkbenchEvent } from "./bench-kit/journal";
-import { gradeProblem, parseProblem, type Problem } from "./bench-kit/problem";
+import { parseProblem, type Problem } from "./bench-kit/problem";
 import { layoutTables, loadRelations, loadSchema } from "./bench-kit/schema";
 import { createThemeController } from "./bench-kit/theme-controller";
 import type { Theme } from "./bench-kit/theme";
@@ -68,9 +68,10 @@ export const BENCH_TEMPLATE = `
   <section class="main">
     <div class="ed-tools">
       <button class="run" part="run-button" id="run-btn">▸ Run query</button>
+      <button class="check" part="check-button" id="check-btn" hidden title="Check your answer against the original data">Check answer</button>
       <button class="ghost" part="reset-button" id="reset-btn" title="Restore the original sample data">Reset data</button>
       <span class="spacer"></span>
-      <span class="kbd-hint"><kbd id="modkey">Ctrl</kbd>+<kbd>Enter</kbd> to run</span>
+      <span class="kbd-hint"><kbd id="modkey">Ctrl</kbd>+<kbd>Enter</kbd> to run · <kbd id="modkey-check">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> to check</span>
     </div>
 
     <div class="problem" id="problem-prompt" hidden aria-live="polite"></div>
@@ -194,8 +195,9 @@ export interface WorkbenchRunOptions {
 }
 
 export interface WorkbenchHandle {
-  /** Run SQL as if typed into the editor; journaled like any run.
-      runOpts.actor attributes the run in the journal. */
+  /** Run SQL as if typed into the editor; exploration only — never grades
+      and journals only the query event. runOpts.actor attributes the run
+      in the journal. */
   run(sql: string, runOpts?: WorkbenchRunOptions): Promise<Outcome | undefined>;
   /** Swap the problem slot (agent-driven navigation, LEARN-236): new
       prompt, starter prefill, cleared verdict. Not journaled — like the
@@ -205,9 +207,10 @@ export interface WorkbenchHandle {
   /** The problem currently loaded on the slot, or null (LEARN-236).
       The relay glue re-grades agent runs against it for PASS/FAIL. */
   problem(): Problem | null;
-  /** Run and, when a problem is loaded, grade it in one call (LEARN-236):
-      journaled with the given actor, returns the outcome verbatim plus
-      the step verdict (undefined without a problem). */
+  /** Check answer and, when a problem is loaded, grade it in one call
+      (LEARN-236): runs against the original seed data, journaled with the
+      given actor, returns the outcome verbatim plus the step verdict
+      (undefined without a problem). */
   runGraded(sql: string, runOpts?: WorkbenchRunOptions): Promise<{ outcome: Outcome; verdict?: StepVerdict }>;
   /** Restore the current dataset's seed data. */
   reset(): Promise<void>;
@@ -265,7 +268,10 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     const platform =
       (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
         ?.platform ?? navigator.platform;
-    if (/Mac|iPhone|iPad/i.test(platform)) $("modkey").textContent = "⌘";
+    if (/Mac|iPhone|iPad/i.test(platform)) {
+      $("modkey").textContent = "⌘";
+      $("modkey-check").textContent = "⌘";
+    }
   }
 
   /* Card mode (LEARN-205): embedded drill variant — chrome hides via CSS. */
@@ -284,10 +290,15 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
 
   const engine = WasmEngine.spawn();
 
+  const editor = $<HTMLTextAreaElement>("editor");
+  const resetButton = $<HTMLButtonElement>("reset-btn");
+  const runButton = $<HTMLButtonElement>("run-btn");
+  const checkButton = $<HTMLButtonElement>("check-btn");
+
   /* Live schema names for did-you-mean suggestions on SQL errors. */
   let schemaContext: { tables: string[]; columns: string[] } = { tables: [], columns: [] };
 
-  const ui = new DomUi($("run-btn"), $("results"), $("statusbar"), $("verdict"), () => schemaContext);
+  const ui = new DomUi($("run-btn"), $("results"), $("statusbar"), $("verdict"), () => schemaContext, checkButton);
   ui.setBlocked(true);
   const bench = new Bench(engine, ui);
 
@@ -320,17 +331,17 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     const promptEl = $("problem-prompt");
     promptEl.textContent = next?.prompt ?? "";
     promptEl.hidden = !next?.prompt;
+    checkButton.hidden = !next;
     editor.value = next?.starter ?? "";
     refreshHighlight();
   }
   if (problem) {
+    bench.setProblem(problem);
     const promptEl = $("problem-prompt");
     promptEl.textContent = problem.prompt ?? "";
     promptEl.hidden = !problem.prompt;
+    checkButton.hidden = false;
   }
-  const editor = $<HTMLTextAreaElement>("editor");
-  const resetButton = $<HTMLButtonElement>("reset-btn");
-  const runButton = $<HTMLButtonElement>("run-btn");
 
   /* --- Syntax highlighting (LEARN-210): transparent textarea over a
      colored twin. Programmatic .value swaps don't fire input, so every
@@ -519,30 +530,24 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
         ? { ...base, type: "query", sql, ok: true, rows: outcome.rowCount, ms: outcome.ms, ...(actor ? { actor } : {}) }
         : { ...base, type: "query", sql, ok: false, error: outcome.message, ...(actor ? { actor } : {}) },
     );
-    // A graded slot journals the pedagogy alongside the attempt: which
-    // problem, what concept, what happened. The comparator is pure, so
-    // re-grading for the journal is deterministic and free.
-    if (problem) {
-      const { verdict } = gradeProblem(problem, outcome);
-      await recordEvent({
-        ...base,
-        type: "step",
-        ...(problem.title ? { title: problem.title } : {}),
-        ...(problem.concept ? { concept: problem.concept } : {}),
-        ...(actor ? { actor } : {}),
-        outcome: verdict.outcome,
-      });
-    }
   }
 
-  /** Submit what's in the editor; blank is a no-op; journaled immediately.
-      Infrastructural engine failures (crashed worker, stuck query) reject
-      out of submit — one recovery attempt is made (fresh worker, re-seed,
-      replay imports); if that fails too, the boot-error panel says so. */
-  async function run(sql: string, actor?: "learner" | "agent"): Promise<Outcome | undefined> {
-    let outcome: Outcome | undefined;
+  async function recordStep(loaded: Problem, verdict: StepVerdict, actor?: "learner" | "agent"): Promise<void> {
+    await recordEvent({
+      id: crypto.randomUUID(),
+      ts: Date.now(),
+      fixture: dataset.current.id,
+      type: "step",
+      ...(loaded.title ? { title: loaded.title } : {}),
+      ...(loaded.concept ? { concept: loaded.concept } : {}),
+      ...(actor ? { actor } : {}),
+      outcome: verdict.outcome,
+    });
+  }
+
+  async function withRecovery<T>(action: () => Promise<T>): Promise<T | undefined> {
     try {
-      outcome = await bench.submit(sql);
+      return await action();
     } catch (err) {
       console.error("[sql-workbench] engine failure", err);
       // The rejection object is the death certificate: by the time this
@@ -555,6 +560,11 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       ui.showBootError("The database engine failed — reload the page to restart it.");
       return undefined;
     }
+  }
+
+  /** Submit what's in the editor; blank is a no-op; journaled immediately. */
+  async function run(sql: string, actor?: "learner" | "agent"): Promise<Outcome | undefined> {
+    const outcome = await withRecovery(() => bench.submit(sql));
     // Blank queries are a no-op; real runs land in the journal immediately.
     // Dirty tracking lives in Bench: submit() is its single writer.
     if (outcome) await recordQuery(sql.trim(), outcome, actor);
@@ -568,6 +578,19 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     // for the next import/reset.
     if (mutatesData(sql)) queueSchemaRefresh();
     return outcome;
+  }
+
+  async function checkAnswer(sql: string, actor?: "learner" | "agent"): Promise<CheckResult | undefined> {
+    const loadedProblem = problem;
+    const result = await withRecovery(() => bench.check(sql));
+    if (result) {
+      await recordQuery(sql.trim(), result.outcome, actor);
+      if (result.verdict && loadedProblem) {
+        await recordStep(loadedProblem, result.verdict, actor);
+      }
+    }
+    if (actor === "agent") ui.setStatus("Agent run — see the result above");
+    return result;
   }
 
   let recovering = false;
@@ -602,11 +625,20 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   }
 
   $("run-btn").addEventListener("click", () => void run(editor.value));
+  checkButton.addEventListener("click", () => {
+    if (!checkButton.disabled) void checkAnswer(editor.value);
+  });
   host.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       // No hidden runs while the import modal blocks the view — the
       // learner's keystrokes belong to the modal until it closes.
       if (importModal.isOpen()) return;
+      if (event.shiftKey) {
+        if (!problem || checkButton.disabled) return;
+        event.preventDefault();
+        void checkAnswer(editor.value);
+        return;
+      }
       // The click path is guarded by the disabled button; the keyboard
       // path needs its own guard so spamming ⌘Enter can't stack
       // concurrent submits that race the journal and the results pane.
@@ -1043,13 +1075,9 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     },
     problem: () => problem,
     async runGraded(sql, runOpts) {
-      const outcome = await run(sql, runOpts?.actor ?? "learner");
-      if (!outcome) throw new Error("blank query — nothing to run");
-      const loaded = problem;
-      return {
-        outcome,
-        ...(loaded ? { verdict: gradeProblem(loaded, outcome).verdict } : {}),
-      };
+      const result = await checkAnswer(sql, runOpts?.actor ?? "learner");
+      if (!result) throw new Error("blank query — nothing to run");
+      return result;
     },
     reset: () => resetDataset(),
     setDataset,

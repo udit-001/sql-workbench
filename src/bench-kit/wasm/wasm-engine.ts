@@ -12,7 +12,7 @@ const LOAD_TIMEOUT_MS = 60_000;
 /**
  * Main-thread Engine adapter backed by @sqlite.org/sqlite-wasm running in
  * our dedicated worker (LEARN-193). All SQL crosses the WorkerRpc protocol:
- *   main   → { id, op: "run" | "load", ... }
+ *   main   → { id, op: "run" | "check" | "load", ... }
  *   worker → { id, ok, result | error }
  *
  * The worker ships INLINE (blob) in every build: the single-file contract
@@ -77,6 +77,13 @@ export class WasmEngine implements Engine {
   run(sql: string, options?: RunOptions): Promise<Outcome> {
     return this.rpc.call<Outcome>(
       { op: "run", sql, ...(options?.expect ? { expect: options.expect } : {}) },
+      { timeoutMs: RUN_TIMEOUT_MS },
+    );
+  }
+
+  check(sql: string, options?: RunOptions): Promise<Outcome> {
+    return this.rpc.call<Outcome>(
+      { op: "check", sql, ...(options?.expect ? { expect: options.expect } : {}) },
       { timeoutMs: RUN_TIMEOUT_MS },
     );
   }

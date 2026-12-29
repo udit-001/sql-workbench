@@ -40,6 +40,9 @@ export interface StepVerdict {
   outcome: "pass" | "miss";
   /** Learner-readable detail for a miss (from the comparator). */
   detail?: string;
+  /** Extra one-line context shown with the verdict (e.g. a Check that ran
+      against original data while the learner's copy is dirty). */
+  note?: string;
 }
 
 /**

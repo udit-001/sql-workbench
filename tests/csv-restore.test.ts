@@ -23,6 +23,9 @@ const engine: Engine = {
       return errorOutcome((error as Error).message);
     }
   },
+  check(sql) {
+    return engine.run(sql);
+  },
 };
 
 function saved(name: string, title: string): ImportedTable {

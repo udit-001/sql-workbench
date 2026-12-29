@@ -1,4 +1,4 @@
-import type { Engine, Outcome, QueryOutcome } from "./engine";
+import type { Engine, Outcome, QueryOutcome, RunOptions } from "./engine";
 
 export type FakeHandler = (sql: string) => Outcome | Promise<Outcome>;
 
@@ -9,12 +9,28 @@ export type FakeHandler = (sql: string) => Outcome | Promise<Outcome>;
  */
 export class FakeEngine implements Engine {
   readonly calls: string[] = [];
+  readonly runCalls: string[] = [];
+  readonly checkCalls: string[] = [];
+  readonly runOptions: (RunOptions | undefined)[] = [];
+  readonly checkOptions: (RunOptions | undefined)[] = [];
 
-  constructor(private readonly handler: FakeHandler) {}
+  constructor(
+    private readonly handler: FakeHandler,
+    private readonly checkHandler: FakeHandler = handler,
+  ) {}
 
-  run(sql: string): Promise<Outcome> {
+  run(sql: string, options?: RunOptions): Promise<Outcome> {
     this.calls.push(sql);
+    this.runCalls.push(sql);
+    this.runOptions.push(options);
     return Promise.resolve(this.handler(sql));
+  }
+
+  check(sql: string, options?: RunOptions): Promise<Outcome> {
+    this.calls.push(sql);
+    this.checkCalls.push(sql);
+    this.checkOptions.push(options);
+    return Promise.resolve(this.checkHandler(sql));
   }
 }
 

@@ -3,9 +3,10 @@
  * Adapters: FakeEngine (tests), WasmEngine (@sqlite.org/sqlite-wasm in a
  * dedicated worker, memory DB).
  *
- * Callers never see SQLite's API — only `run(sql) → Outcome`. Verbatim
- * engine error messages are part of the contract: they are what the learner
- * learns from and what the journal later feeds to the agent.
+ * Callers never see SQLite's API — only `run(sql) → Outcome` and the
+ * Check mirror `check(sql) → Outcome`. Verbatim engine error messages are
+ * part of the contract: they are what the learner learns from and what the
+ * journal later feeds to the agent.
  */
 
 import type { Expectation, MatchResult } from "./verify";
@@ -42,7 +43,13 @@ export interface RunOptions {
 }
 
 export interface Engine {
+  /** Execute against the learner's working database. */
   run(sql: string, options?: RunOptions): Promise<Outcome>;
+  /** Execute against a throwaway database rebuilt from the original seed
+      statements. The learner's working database is never touched; when
+      `expect` is supplied the full result is graded and attached as
+      `outcome.match` before the row cap is applied. */
+  check(sql: string, options?: RunOptions): Promise<Outcome>;
 }
 
 /** Maximum rows the engine returns in one outcome; rowCount reports the true total. */
