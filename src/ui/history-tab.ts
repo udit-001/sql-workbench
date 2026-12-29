@@ -1,25 +1,20 @@
 import type { WorkbenchEvent } from "../bench-kit/journal";
 import { formatCount } from "../bench-kit/format";
 
-/**
- * History tab (LEARN-203): every recorded run with ✓/✗ styling, newest
- * first. Runs stay local — the note reminds learners their Pharos agent
- * reads this to shape the next lesson. Also owns the export button's
- * availability: an empty journal has nothing to export, so the button
- * disables instead of downloading a useless file.
- */
 export class HistoryTab {
+  private readonly labels: Array<{ event: WorkbenchEvent; meta: HTMLElement }> = [];
+
   constructor(
     private readonly list: HTMLElement,
     private readonly count: HTMLElement,
     private readonly emptyNote: HTMLElement,
     private readonly exportButton: HTMLButtonElement,
   ) {
-    // Boot fills this from the persisted journal; until then assume empty.
     this.setExportAvailable(false);
   }
 
   async refresh(events: WorkbenchEvent[]): Promise<void> {
+    this.labels.length = 0;
     this.setExportAvailable(events.length > 0);
     this.count.textContent = events.length > 0 ? `(${events.length})` : "";
     if (events.length === 0) {
@@ -34,6 +29,10 @@ export class HistoryTab {
       rows.append(this.row(event));
     }
     this.list.replaceChildren(rows);
+  }
+
+  refreshLabels(): void {
+    for (const { event, meta } of this.labels) meta.textContent = metaText(event);
   }
 
   private setExportAvailable(available: boolean): void {
@@ -63,7 +62,9 @@ export class HistoryTab {
             : "problem missed"
           : event.type === "csv-import-removed"
             ? "imported table removed"
-            : "dataset reset";
+            : event.type === "csv-import"
+              ? "CSV imported"
+              : "dataset reset";
     row.append(dot);
 
     const main = document.createElement("span");
@@ -90,19 +91,24 @@ export class HistoryTab {
 
     const meta = document.createElement("span");
     meta.className = "jr-meta";
-    meta.textContent =
-      event.type === "query" && event.ok
-        ? `${when(event.ts)} · ${formatCount(event.rows)} row${event.rows === 1 ? "" : "s"} · ${event.ms} ms`
-        : when(event.ts);
+    meta.textContent = metaText(event);
     row.append(meta);
+    this.labels.push({ event, meta });
 
     return row;
   }
 }
 
+function metaText(event: WorkbenchEvent): string {
+  return event.type === "query" && event.ok
+    ? `${when(event.ts)} · ${formatCount(event.rows)} row${event.rows === 1 ? "" : "s"} · ${event.ms} ms`
+    : when(event.ts);
+}
+
 function when(ts: number): string {
   const seconds = Math.round((Date.now() - ts) / 1000);
   if (seconds < 10) return "just now";
+  if (seconds < 60) return `${seconds} s ago`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
   // Same convention as formatCount: en-US, machine-independent (SQLWB-7).
   return new Date(ts).toLocaleString("en-US", {

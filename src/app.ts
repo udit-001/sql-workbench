@@ -637,6 +637,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   function selectView(view: string, active: Element): void {
     host.dataset.view = view;
     const state = viewState();
+    if (state.history) history.refreshLabels();
     $("tab-results").classList.toggle("on", state.resultsTab);
     $("tab-diagram").classList.toggle("on", state.diagramTab);
     $("tab-history").classList.toggle("on", state.historyTab);
