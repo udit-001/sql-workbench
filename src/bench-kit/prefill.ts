@@ -8,3 +8,12 @@ export function resolveBootPrefill(
 ): string {
   return sql || starterQuery(firstTable);
 }
+
+export function resetDatasetEditor(
+  editor: { value: string },
+  clearProblem: () => void,
+  firstTable: string | undefined,
+): void {
+  clearProblem();
+  editor.value = starterQuery(firstTable);
+}

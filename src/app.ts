@@ -18,7 +18,7 @@ import { deleteImportedTable, listImportedTables, saveImportedTable, type Import
 import { eventsToMarkdown } from "./bench-kit/export-markdown";
 import { formatCount } from "./bench-kit/format";
 import { fetchDataset, FixtureError, type Fixture } from "./bench-kit/fixture";
-import { resolveBootPrefill, starterQuery } from "./bench-kit/prefill";
+import { resetDatasetEditor, resolveBootPrefill, starterQuery } from "./bench-kit/prefill";
 import { highlightSql } from "./bench-kit/highlight";
 import type { Outcome } from "./bench-kit/engine";
 import type { StepVerdict } from "./bench-kit/problem";
@@ -488,10 +488,9 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     }
     // Starter query over the new first table, matching the boot default.
     const tables = await loadSchema(engine);
-    editor.value = starterQuery(tables[0]?.name);
+    resetDatasetEditor(editor, () => applyProblem(null), tables[0]?.name);
     refreshHighlight();
     bench.markSeeded();
-    if (problem) applyProblem(null);
     await recordEvent({
       id: crypto.randomUUID(),
       type: "dataset-reset",
