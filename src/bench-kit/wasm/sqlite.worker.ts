@@ -44,19 +44,26 @@ function newMemoryDb(sqlite3Static: Sqlite3Static): DbLike {
   return new sqlite3Static.oo1.DB({ filename: ":memory:", flags: "c" });
 }
 
-async function getDb(): Promise<DbLike> {
-  if (!db) db = newMemoryDb(await sqlite3());
-  return db;
-}
-
-/** Recreate the memory DB and execute every seed statement, in order. */
+/** Publish the new database only after every seed statement succeeds. */
 async function load(statements: string[]): Promise<void> {
   const sqlite3Static = await sqlite3();
-  db?.close();
-  db = newMemoryDb(sqlite3Static);
-  for (const statement of statements) {
-    db.exec({ sql: statement, rowMode: "array" });
+  const next = newMemoryDb(sqlite3Static);
+  try {
+    for (const statement of statements) {
+      next.exec({ sql: statement, rowMode: "array" });
+    }
+  } catch (err) {
+    next.close();
+    throw err;
   }
+  db?.close();
+  db = next;
+}
+
+async function getDb(): Promise<DbLike> {
+  const sqlite3Static = await sqlite3();
+  db ??= newMemoryDb(sqlite3Static);
+  return db;
 }
 
 async function run(sql: string): Promise<Outcome> {
@@ -88,8 +95,7 @@ async function run(sql: string): Promise<Outcome> {
   };
 }
 
-self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
-  const request = event.data;
+async function handle(request: WorkerRequest): Promise<void> {
   try {
     const result =
       request.op === "load"
@@ -106,4 +112,12 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       error: (err as Error)?.message ?? String(err),
     });
   }
+}
+
+let queue: Promise<void> = Promise.resolve();
+
+self.onmessage = (event: MessageEvent<WorkerRequest>) => {
+  const done = queue.then(() => handle(event.data));
+  queue = done.catch(() => {});
+  return done;
 };

@@ -1,0 +1,65 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+type Request = { op: "load"; statements: string[] } | { op: "run"; sql: string };
+
+async function startWorker() {
+  const postMessage = vi.fn();
+  const worker = {
+    postMessage,
+    onmessage: async (_event: { data: Request & { id: number } }) => {},
+  };
+  vi.stubGlobal("self", worker);
+  await import("../src/bench-kit/wasm/sqlite.worker");
+  let nextId = 0;
+  return async (request: Request) => {
+    const id = ++nextId;
+    await worker.onmessage({ data: { id, ...request } });
+    return postMessage.mock.calls.find(([reply]) => reply.id === id)?.[0];
+  };
+}
+
+const seed: Request = { op: "load", statements: ["CREATE TABLE books (id); INSERT INTO books VALUES (42);"] };
+const read: Request = { op: "run", sql: "SELECT id FROM books;" };
+
+describe("SQLite worker seed replacement", () => {
+  beforeEach(() => vi.resetModules());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the active database if a new seed fails partway through", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const send = await startWorker();
+    await send(seed);
+    const failure = await send({ op: "load", statements: ["CREATE TABLE partial (id);", "SELECT * FROM missing;"] });
+    expect(failure).toMatchObject({ ok: false, error: expect.stringContaining("no such table: missing") });
+    expect(await send(read)).toMatchObject({ ok: true, result: { rows: [[42]] } });
+    expect(await send({ op: "run", sql: "SELECT name FROM sqlite_schema;" })).toMatchObject({
+      ok: true, result: { rows: [["books"]] },
+    });
+    await send({ op: "load", statements: ["CREATE TABLE next (id);"] });
+    expect(await send({ op: "run", sql: "SELECT name FROM sqlite_schema;" })).toMatchObject({
+      ok: true, result: { rows: [["next"]] },
+    });
+  });
+
+  it("does not replace a seed when load and run both wait for initialization", async () => {
+    const send = await startWorker();
+    const [loaded, queried] = await Promise.all([send(seed), send(read)]);
+    expect(loaded).toMatchObject({ ok: true });
+    expect(queried).toMatchObject({ ok: true, result: { rows: [[42]] } });
+  });
+
+  it("runs the next queued request after a failed one", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const send = await startWorker();
+    const [failed, next] = await Promise.all([
+      send({ op: "load", statements: ["SELECT * FROM missing;"] }),
+      send(seed),
+    ]);
+    expect(failed).toMatchObject({ ok: false });
+    expect(next).toMatchObject({ ok: true });
+    expect(await send(read)).toMatchObject({ ok: true, result: { rows: [[42]] } });
+  });
+});

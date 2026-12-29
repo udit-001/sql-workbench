@@ -290,6 +290,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   let schemaContext: { tables: string[]; columns: string[] } = { tables: [], columns: [] };
 
   const ui = new DomUi($("run-btn"), $("results"), $("statusbar"), $("verdict"), () => schemaContext);
+  ui.setBlocked(true);
   const bench = new Bench(engine, ui);
 
   /* --- Problem slot (LEARN-236) ---------------------------------------- */
@@ -558,8 +559,11 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   async function recoverEngine(): Promise<void> {
     if (recovering) return;
     recovering = true;
+    let blocked = false;
     try {
       if (!engine.dead) return; // someone else already recovered it
+      ui.setBlocked(true);
+      blocked = true;
       ui.setStatus("The database engine crashed — restarting…");
       engine.respawn();
       if (engine.isDisposed || engine.dead) throw new Error("engine could not restart");
@@ -572,6 +576,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       ui.showBootError("The database engine failed — reload the page to restart it.");
     } finally {
       recovering = false;
+      if (blocked) ui.setBlocked(false);
     }
   }
 
@@ -772,6 +777,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       // preventScroll: the host chose focus, not scroll.
       editor.focus({ preventScroll: true });
     }
+    ui.setBlocked(false);
   } catch (err) {
     // Malformed/missing fixtures fail loud: console + visible panel.
     console.error("[sql-workbench]", err);

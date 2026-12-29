@@ -17,6 +17,9 @@ export class DomUi implements BenchUi {
   /** Problem verdict surface (LEARN-236); null when the host renders
       its own verdict (BenchUi.showVerdict is optional). */
   private readonly verdict: HTMLElement | null;
+  private running = false;
+  private blocked = false;
+  private failed = false;
 
   constructor(
     runButton: HTMLButtonElement,
@@ -32,15 +35,25 @@ export class DomUi implements BenchUi {
     this.verdict = verdict ?? null;
   }
 
+  private syncRunButton(): void {
+    this.runButton.disabled = this.running || this.blocked || this.failed;
+    this.runButton.textContent = this.running ? "Running…" : "▸ Run query";
+  }
+
   setRunning(running: boolean): void {
-    this.runButton.disabled = running;
-    this.runButton.textContent = running ? "Running…" : "▸ Run query";
+    this.running = running;
+    this.syncRunButton();
     if (running) {
       this.results.setAttribute("aria-busy", "true");
       this.setStatus("Running…");
     } else {
       this.results.removeAttribute("aria-busy");
     }
+  }
+
+  setBlocked(blocked: boolean): void {
+    this.blocked = blocked;
+    this.syncRunButton();
   }
 
   showOutcome(outcome: Outcome): void {
@@ -91,7 +104,8 @@ export class DomUi implements BenchUi {
     panel.className = "boot-error";
     panel.textContent = message;
     this.results.replaceChildren(panel);
-    this.runButton.disabled = true;
+    this.failed = true;
+    this.setBlocked(true);
     this.setStatus("Setup failed");
   }
   /**
