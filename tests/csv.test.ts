@@ -93,6 +93,33 @@ describe("type inference (via buildImportScript)", () => {
     expect(script("n\n1\n-7\n")).toContain('"n" INT');
   });
 
+  it("keeps values with a leading zero as TEXT", () => {
+    const s = script("zip\n02134\n");
+    expect(s).toContain('"zip" TEXT');
+    expect(s).toContain("'02134'");
+  });
+
+  it("still infers 0 as INT", () => {
+    expect(script("n\n0\n")).toContain('"n" INT');
+  });
+
+  it("keeps leading-plus values as TEXT", () => {
+    const s = script("phone\n+15551234567\n");
+    expect(s).toContain('"phone" TEXT');
+    expect(s).toContain("'+15551234567'");
+  });
+
+  it("keeps integers outside int64 range as TEXT", () => {
+    const s = script("id\n12345678901234567890\n");
+    expect(s).toContain('"id" TEXT');
+    expect(s).toContain("'12345678901234567890'");
+  });
+
+  it("keeps int64 boundary values as INT", () => {
+    const s = script("id\n9223372036854775807\n-9223372036854775808\n");
+    expect(s).toContain('"id" INT');
+  });
+
   it("infers REAL when any value is decimal", () => {
     expect(script("v\n1\n2.5\n")).toContain('"v" REAL');
   });

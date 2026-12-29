@@ -169,6 +169,14 @@ export function sanitizeColumnName(raw: string): string {
 
 const INT_RE = /^[+-]?\d+$/;
 const REAL_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
+const INT64_MIN = -(1n << 63n);
+const INT64_MAX = (1n << 63n) - 1n;
+
+function isLossyInteger(value: string): boolean {
+  if (/^[+-]?0\d/.test(value) || value.startsWith("+")) return true;
+  const parsed = BigInt(value);
+  return parsed < INT64_MIN || parsed > INT64_MAX;
+}
 
 /**
  * One transactional script: drop any previous version of the table,
@@ -208,7 +216,11 @@ function inferType(rows: string[][], colIndex: number): "INT" | "REAL" | "TEXT" 
     const value = (row[colIndex] ?? "").trim();
     if (value === "") continue;
     if (!REAL_RE.test(value)) return "TEXT";
-    if (!INT_RE.test(value)) sawDecimal = true;
+    if (INT_RE.test(value)) {
+      if (isLossyInteger(value)) return "TEXT";
+    } else {
+      sawDecimal = true;
+    }
   }
   return sawDecimal ? "REAL" : "INT";
 }
