@@ -18,6 +18,7 @@ import { deleteImportedTable, listImportedTables, saveImportedTable, type Import
 import { eventsToMarkdown } from "./bench-kit/export-markdown";
 import { formatCount } from "./bench-kit/format";
 import { fetchDataset, FixtureError, type Fixture } from "./bench-kit/fixture";
+import { resolveBootPrefill, starterQuery } from "./bench-kit/prefill";
 import { highlightSql } from "./bench-kit/highlight";
 import type { Outcome } from "./bench-kit/engine";
 import type { StepVerdict } from "./bench-kit/problem";
@@ -227,14 +228,6 @@ export interface WorkbenchHandle {
   tableCount: number;
   /** Tear down listeners and the engine worker. */
   dispose(): void;
-}
-
-/** The "try it" prefill for a table. Three call sites share this exact
- *  shape — boot, a dataset switch, and clicking a table in the schema
- *  panel — so it lives here once; changing the prefill is one edit, not
- *  three that have to stay in step. */
-function starterQuery(table: string | undefined): string {
-  return table ? `SELECT *\nFROM ${table}\nLIMIT 10;` : "";
 }
 
 export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHandle {
@@ -766,18 +759,12 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   // console + visible panel.
   void serializeDataChange(async () => {
   try {
-    // Boot query precedence: explicit sql attr > dataset-derived > empty.
-    // Named prefill, not starterQuery, so the local does not shadow the
-    // starterQuery() helper this file shares across its three call sites.
-    let prefill: string | null = opts.sql ?? null;
-
     if (opts.dataset) {
       const fixture = await fetchDataset(opts.dataset); // throws plain-language FixtureError
       // The journal's dataset id is the stem from the loaded file — for a
       // host-owned URL reference the attribute value is a location, not an
       // id, and journaling a URL would make history unreadable.
       await loadDataset(fixture.id, fixture.title, [fixture.sql]);
-      prefill = null; // filled from the loaded schema below
     } else {
       await engine.load([]);
       await replayImports();
@@ -785,10 +772,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     }
 
     const tables = await loadSchema(engine);
-    if (!prefill) {
-      prefill = starterQuery(tables[0]?.name);
-    }
-    editor.value = prefill;
+    editor.value = resolveBootPrefill(opts.sql, tables[0]?.name);
     refreshHighlight();
     if (importRestoreNotice) ui.setStatus(importRestoreNotice);
 
