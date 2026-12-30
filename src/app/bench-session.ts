@@ -1,0 +1,269 @@
+import { Bench } from "../bench-kit/bench";
+import { CsvWorker } from "../bench-kit/csv-worker";
+import { FixtureError, fetchDataset } from "../bench-kit/fixture";
+import { resolveBootPrefill } from "../bench-kit/prefill";
+import {
+  recoveryDoneMessage,
+  recoveryProgressMessage,
+  type RecoveryReason,
+} from "../bench-kit/recovery";
+import { loadSchema } from "../bench-kit/schema";
+import type { ThemeController } from "../bench-kit/theme-controller";
+import { WasmEngine } from "../bench-kit/wasm/wasm-engine";
+import { createBenchViews } from "../ui/bench-views";
+import { createCsvImports } from "../ui/csv-imports";
+import { DomUi } from "../ui/dom-ui";
+import { createJournalSession } from "../ui/journal-session";
+import { createProblemSlot } from "../ui/problem-slot";
+import { createSchemaView } from "../ui/schema-view";
+import { createSqlEditor } from "../ui/sql-editor";
+import type { MountOptions, WorkbenchHandle } from "./contracts";
+import { createDatasetController } from "./dataset-controller";
+import { createQueryController } from "./query-controller";
+import { createSessionState } from "./session-state";
+
+export interface BenchSessionOptions {
+  host: HTMLElement;
+  opts: MountOptions;
+  $: <T extends HTMLElement>(id: string) => T;
+  theme: ThemeController;
+}
+
+export interface BenchSession extends WorkbenchHandle {
+  boot(): Promise<void>;
+}
+
+export function createBenchSession(options: BenchSessionOptions): BenchSession {
+  const { host, opts, $, theme } = options;
+  const engine = WasmEngine.spawn();
+  const csv = CsvWorker.spawn();
+
+  const editorTextarea = $<HTMLTextAreaElement>("editor");
+  const resetButton = $<HTMLButtonElement>("reset-btn");
+  const runButton = $<HTMLButtonElement>("run-btn");
+  const checkButton = $<HTMLButtonElement>("check-btn");
+  const stopButton = $<HTMLButtonElement>("stop-btn");
+
+  const ui = new DomUi(
+    runButton,
+    $("results"),
+    $("statusbar"),
+    $("verdict"),
+    () => schema.context(),
+    checkButton,
+    stopButton,
+  );
+  ui.setBlocked(true);
+  const bench = new Bench(engine, ui);
+  const editor = createSqlEditor(
+    editorTextarea,
+    $("highlight-layer"),
+    $("highlight-code"),
+  );
+  const problem = createProblemSlot({
+    bench,
+    promptElement: $("problem-prompt"),
+    checkButton,
+    editor,
+    showBootError: (message) => ui.showBootError(message),
+    test: opts.test,
+    prompt: opts.prompt,
+    title: opts.title,
+    concept: opts.concept,
+    starter: opts.sql,
+  });
+  const state = createSessionState({
+    setStatus: (message) => ui.setStatus(message),
+    notice: () => imports.notice(),
+  });
+  const journal = createJournalSession({
+    namespace: opts.namespace,
+    list: $("history-list"),
+    count: $("history-count"),
+    empty: $("history-empty"),
+    exportButton: $<HTMLButtonElement>("export-btn"),
+    datasetId: () => state.dataset.current.id,
+    onEvent: opts.onEvent,
+  });
+
+  let recovering = false;
+  async function recoverEngine(reason: RecoveryReason = "crash"): Promise<void> {
+    if (recovering) return;
+    recovering = true;
+    let blocked = false;
+    try {
+      await state.serializeDataChange(async () => {
+        if (!engine.dead) return;
+        ui.setBlocked(true);
+        blocked = true;
+        ui.setStatus(recoveryProgressMessage(reason));
+        engine.respawn();
+        if (engine.isDisposed || engine.dead) throw new Error("engine could not restart");
+        await state.dataset.reset(engine);
+        await imports.replay();
+        await schema.refresh(state.dataset.current.title);
+        state.setStatusWithNotice(recoveryDoneMessage(reason));
+      });
+    } catch (err) {
+      console.error("[sql-workbench] engine recovery failed", err);
+      ui.showBootError("The database engine failed — reload the page to restart it.");
+    } finally {
+      recovering = false;
+      if (blocked) ui.setBlocked(false);
+    }
+  }
+
+  const views = createBenchViews({
+    host,
+    $,
+    onHistoryView: () => journal.refreshLabels(),
+    onDiagramView: () => schema.activateDiagram(),
+  });
+
+  const schema = createSchemaView({
+    engine,
+    schemaPanelContainer: $("schema-panel"),
+    diagramContainer: $("diagram-pane"),
+    emptyState: $("empty-state"),
+    insertIdentifier: (identifier) => editor.insertIdentifier(identifier),
+    findImport: (name) => imports.find(name),
+    removeImport: (name) => imports.remove(name),
+    getDatasetTitle: () => state.dataset.current.title,
+    isDiagramView: () => host.dataset.view === "diagram",
+    onStateChange: opts.onStateChange,
+  });
+
+  const imports = createCsvImports({
+    host,
+    engine,
+    csv,
+    namespace: opts.namespace,
+    modalElements: {
+      overlay: $("import-overlay"),
+      fileMeta: $("import-filemeta"),
+      preview: $("import-preview"),
+      nameInput: $<HTMLInputElement>("import-name"),
+      delimiterSelect: $<HTMLSelectElement>("import-delimiter"),
+      headerCheckbox: $<HTMLInputElement>("import-header"),
+      importButton: $<HTMLButtonElement>("import-go"),
+      cancelButton: $<HTMLButtonElement>("import-cancel"),
+      cancelAllButton: $<HTMLButtonElement>("import-cancel-all"),
+      errorBox: $("import-error"),
+    },
+    importButton: $<HTMLButtonElement>("import-btn"),
+    editor,
+    state,
+    recordEvent: journal.recordEvent,
+    refreshSchema: (title) => schema.refresh(title),
+    selectView: (view) => views.select(view),
+    recoverEngine: () => recoverEngine(),
+  });
+
+  const query = createQueryController({
+    host,
+    engine,
+    bench,
+    ui,
+    editor,
+    problem,
+    attempts: journal.attempts,
+    schema,
+    imports,
+    views,
+    recoverEngine,
+    runButton,
+    checkButton,
+    stopButton,
+  });
+
+  const data = createDatasetController({
+    engine,
+    state,
+    bench,
+    editor,
+    problem,
+    ui,
+    datasetChip: $("dataset-chip"),
+    resetButton,
+    emptyLoadButton: $("empty-load-demo"),
+    imports,
+    schema,
+    recordEvent: journal.recordEvent,
+    recoverEngine: () => recoverEngine(),
+  });
+
+  async function boot(): Promise<void> {
+    await state.serializeDataChange(async () => {
+      try {
+        if (opts.dataset) {
+          const fixture = await fetchDataset(opts.dataset);
+          await data.loadDataset(fixture.id, fixture.title, [fixture.sql]);
+        } else {
+          await engine.load([]);
+          await imports.replay();
+          await schema.refresh(state.dataset.current.title);
+        }
+
+        const tables = await loadSchema(engine);
+        editor.setValue(resolveBootPrefill(opts.sql, tables[0]?.name));
+        if (imports.notice()) ui.setStatus(imports.notice());
+
+        await journal.refresh();
+        if (opts.autofocus && document.activeElement === document.body) {
+          editorTextarea.focus({ preventScroll: true });
+        }
+        ui.setBlocked(false);
+      } catch (err) {
+        console.error("[sql-workbench]", err);
+        if (err instanceof FixtureError) {
+          ui.showBootError(err.message);
+        } else {
+          ui.showBootError(
+            `Setup failed: ${(err as Error)?.message ?? String(err)} — ask your teacher to check the setup.`,
+          );
+        }
+      }
+    });
+  }
+
+  return {
+    boot,
+    async run(sql, runOpts) {
+      editor.setValue(sql, { clearCaret: true });
+      return query.run(sql, runOpts?.actor ?? "learner");
+    },
+    setProblem(next) {
+      problem.set(next);
+    },
+    problem: () => problem.current(),
+    async runGraded(sql, runOpts) {
+      const actor = runOpts?.actor ?? "learner";
+      return query.runGraded(sql, actor);
+    },
+    reset: () => data.reset(),
+    setDataset: (ref) => data.setDataset(ref),
+    exportMarkdown: () => journal.exportMarkdown(),
+    events: () => journal.events(),
+    setTheme(t) {
+      theme.set(t);
+    },
+    followHost() {
+      theme.followHost();
+    },
+    get tableCount() {
+      return schema.tableCount;
+    },
+    dispose() {
+      theme.dispose();
+      views.dispose();
+      imports.dispose();
+      host.classList.remove("bench", "dragging");
+      delete host.dataset.theme;
+      delete host.dataset.mode;
+      delete host.dataset.view;
+      host.innerHTML = "";
+      engine.dispose();
+      csv.dispose();
+    },
+  };
+}

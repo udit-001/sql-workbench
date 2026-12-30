@@ -1,0 +1,60 @@
+import { parseProblem, type Problem } from "../bench-kit/problem";
+
+export interface ProblemSlotOptions {
+  bench: { setProblem(problem: Problem | null): void };
+  promptElement: HTMLElement;
+  checkButton: HTMLButtonElement;
+  editor: { setValue(value: string): void };
+  showBootError(message: string): void;
+  test?: string | undefined;
+  prompt?: string | undefined;
+  title?: string | undefined;
+  concept?: string | undefined;
+  starter?: string | undefined;
+}
+
+export interface ProblemSlot {
+  current(): Problem | null;
+  set(next: Problem | null): void;
+}
+
+export function createProblemSlot(options: ProblemSlotOptions): ProblemSlot {
+  let problem: Problem | null = null;
+
+  if (options.test) {
+    try {
+      problem = parseProblem({
+        prompt: options.prompt,
+        title: options.title,
+        concept: options.concept,
+        test: options.test,
+        starter: options.starter,
+      });
+    } catch (err) {
+      console.error("[sql-workbench]", err);
+      options.showBootError((err as Error).message);
+    }
+  }
+
+  function set(next: Problem | null): void {
+    problem = next;
+    options.bench.setProblem(next);
+    const promptEl = options.promptElement;
+    promptEl.textContent = next?.prompt ?? "";
+    promptEl.hidden = !next?.prompt;
+    options.checkButton.hidden = !next;
+    options.editor.setValue(next?.starter ?? "");
+  }
+
+  if (problem) {
+    options.bench.setProblem(problem);
+    options.promptElement.textContent = problem.prompt ?? "";
+    options.promptElement.hidden = !problem.prompt;
+    options.checkButton.hidden = false;
+  }
+
+  return {
+    current: () => problem,
+    set,
+  };
+}
