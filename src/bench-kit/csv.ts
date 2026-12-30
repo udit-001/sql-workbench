@@ -16,6 +16,12 @@ export interface ParsedCsv {
   rows: string[][];
 }
 
+export interface CsvAnalysis {
+  columns: string[];
+  rowCount: number;
+  previewRows: string[][];
+}
+
 /** How much leading text the binary sniff inspects. */
 const BINARY_SNIFF_BYTES = 8192;
 
@@ -36,8 +42,13 @@ function isProbablyBinary(sample: string): boolean {
   return suspicious / sample.length > 0.05;
 }
 
-/** Parse CSV text with RFC4180 quoting: "…" may span lines; "" escapes '"'. */
-export function parseCsv(text: string, options: CsvParseOptions): ParsedCsv {
+/** Parse CSV text with RFC4180 quoting: "…" may span lines; "" escapes '"'.
+ *  `onProgress` receives the scanned share of the text (0..1) about every 1%. */
+export function parseCsv(
+  text: string,
+  options: CsvParseOptions,
+  onProgress?: (fraction: number) => void,
+): ParsedCsv {
   const { delimiter, hasHeader } = options;
   if (!text.trim()) throw new Error("The file looks empty — nothing to import.");
   if (isProbablyBinary(text.slice(0, BINARY_SNIFF_BYTES))) {
@@ -46,7 +57,7 @@ export function parseCsv(text: string, options: CsvParseOptions): ParsedCsv {
     );
   }
 
-  const records = splitRecords(text, delimiter);
+  const records = splitRecords(text, delimiter, onProgress);
   const first = records[0];
   if (!first) throw new Error("The file looks empty — nothing to import.");
 
@@ -78,14 +89,24 @@ export function parseCsv(text: string, options: CsvParseOptions): ParsedCsv {
   return { columns, rows };
 }
 
-function splitRecords(text: string, delimiter: string): string[][] {
+function splitRecords(
+  text: string,
+  delimiter: string,
+  onProgress?: (fraction: number) => void,
+): string[][] {
   const records: string[][] = [];
   let record: string[] = [];
   let field = "";
   let inQuotes = false;
   let i = 0;
+  const reportEvery = Math.max(1, Math.ceil(text.length / 100));
+  let nextReport = reportEvery;
 
   while (i < text.length) {
+    if (onProgress && i >= nextReport) {
+      onProgress(i / text.length);
+      nextReport = i + reportEvery;
+    }
     const char = text[i];
     if (inQuotes) {
       if (char === '"') {

@@ -83,6 +83,16 @@ describe("parseCsv", () => {
   it("rejects empty input", () => {
     expect(() => parseCsv("", { delimiter: ",", hasHeader: true })).toThrow(/empty/i);
   });
+
+  it("reports increasing parse progress fractions", () => {
+    let text = "a,b\n";
+    for (let i = 0; i < 2000; i++) text += `${i},value${i}\n`;
+    const seen: number[] = [];
+    parseCsv(text, { delimiter: ",", hasHeader: true }, (fraction) => seen.push(fraction));
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((f) => f >= 0 && f < 1)).toBe(true);
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+  });
 });
 
 describe("type inference (via buildImportScript)", () => {

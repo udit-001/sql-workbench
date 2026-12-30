@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CsvAnalysis } from "../src/bench-kit/csv";
+import type { CsvAnalyzer } from "../src/bench-kit/csv-worker";
 import { createImportFlow, type ImportFile } from "../src/bench-kit/import-flow";
 import type { ImportSelection } from "../src/ui/import-modal";
 import { deferred, flush, restoreGlobals, setupImportModal } from "./import-dom";
@@ -11,8 +13,8 @@ function csvFile(name: string): File {
   return new File([CSV], name);
 }
 
-function setupFlow(execute: (file: ImportFile) => Promise<void>) {
-  const { elements, modal, flushTimers } = setupImportModal();
+function setupFlow(execute: (file: ImportFile) => Promise<void>, analyzer?: CsvAnalyzer) {
+  const { elements, modal, flushTimers } = setupImportModal(analyzer);
   const flow = createImportFlow<ImportSelection>({
     modal,
     maxCsvBytes: 1024,
@@ -143,5 +145,26 @@ describe("import flow", () => {
     elements.importButton.dispatch("click");
     await flush();
     expect(started).toEqual(["second.csv"]);
+  });
+
+  it("drops queued files on Cancel all while the current file is still parsing", async () => {
+    const gate = deferred<CsvAnalysis>();
+    const analyzer: CsvAnalyzer = { analyze: () => gate.promise, cancel: vi.fn() };
+    const { elements, modal, flow } = setupFlow(() => Promise.resolve(), analyzer);
+
+    flow.add([csvFile("first.csv"), csvFile("second.csv")]);
+    await flush();
+    expect(modal.isOpen()).toBe(true);
+    expect(elements.importButton.disabled).toBe(true);
+    expect(elements.cancelAllButton.hidden).toBe(false);
+
+    elements.cancelAllButton.dispatch("click");
+    expect(elements.cancelAllButton.hidden).toBe(true);
+    expect(modal.isOpen()).toBe(true);
+
+    gate.resolve({ columns: ["id", "name"], rowCount: 2, previewRows: [["1", "Ada"]] });
+    await flush();
+    expect(elements.nameInput.value).toBe("first");
+    expect(elements.importButton.disabled).toBe(false);
   });
 });

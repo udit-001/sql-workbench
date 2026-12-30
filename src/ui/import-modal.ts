@@ -1,9 +1,9 @@
-import { parseCsv, sanitizeTableName, type ParsedCsv } from "../bench-kit/csv";
+import { sanitizeTableName, type CsvAnalysis } from "../bench-kit/csv";
+import type { CsvAnalyzer } from "../bench-kit/csv-worker";
 import { formatCount } from "../bench-kit/format";
 
 export interface ImportSelection {
   tableName: string;
-  parsed: ParsedCsv;
   csvText: string;
   delimiter: string;
   hasHeader: boolean;
@@ -29,6 +29,9 @@ export class ImportModal {
 
   private csvText = "";
   private filename = "";
+  private analysis: CsvAnalysis | null = null;
+  private parseToken = 0;
+  private parsing = false;
   private importing = false;
   private onImport: ((selection: ImportSelection) => Promise<void>) | undefined;
   private onImported: (() => void) | undefined;
@@ -46,18 +49,21 @@ export class ImportModal {
     if (event.key === "Tab") this.trapTab(event);
   };
 
-  constructor(elements: {
-    overlay: HTMLElement;
-    fileMeta: HTMLElement;
-    preview: HTMLElement;
-    nameInput: HTMLInputElement;
-    delimiterSelect: HTMLSelectElement;
-    headerCheckbox: HTMLInputElement;
-    importButton: HTMLButtonElement;
-    cancelButton: HTMLButtonElement;
-    cancelAllButton: HTMLButtonElement;
-    errorBox: HTMLElement;
-  }) {
+  constructor(
+    elements: {
+      overlay: HTMLElement;
+      fileMeta: HTMLElement;
+      preview: HTMLElement;
+      nameInput: HTMLInputElement;
+      delimiterSelect: HTMLSelectElement;
+      headerCheckbox: HTMLInputElement;
+      importButton: HTMLButtonElement;
+      cancelButton: HTMLButtonElement;
+      cancelAllButton: HTMLButtonElement;
+      errorBox: HTMLElement;
+    },
+    private readonly analyzer: CsvAnalyzer,
+  ) {
     this.overlay = elements.overlay;
     this.fileMeta = elements.fileMeta;
     this.preview = elements.preview;
@@ -106,6 +112,10 @@ export class ImportModal {
 
   close(): void {
     if (!this.isOpen() || this.importing) return;
+    this.parseToken++;
+    this.parsing = false;
+    this.analyzer.cancel();
+    this.analysis = null;
     this.cancelPendingHide();
     this.overlay.classList.add("closing");
     this.hideTimer = window.setTimeout(() => {
@@ -129,6 +139,9 @@ export class ImportModal {
 
   /** Remove the document-level listener — for teardown of a mounted bench. */
   dispose(): void {
+    this.parseToken++;
+    this.parsing = false;
+    this.analyzer.cancel();
     document.removeEventListener("keydown", this.onKeyDown);
   }
 
@@ -179,31 +192,52 @@ export class ImportModal {
 
   refresh(): void {
     if (!this.csvText) return;
+    const token = ++this.parseToken;
+    if (this.parsing) this.analyzer.cancel();
+    this.parsing = true;
+    this.analysis = null;
     const sizeKb = (new Blob([this.csvText]).size / 1024).toFixed(1);
-    try {
-      const parsed = parseCsv(this.csvText, {
-        delimiter: this.delimiter(),
-        hasHeader: this.headerCheckbox.checked,
+    const reading = `${this.filename} · ${sizeKb} kB · Reading file… `;
+    this.fileMeta.textContent = `${reading}0%`;
+    this.preview.replaceChildren();
+    this.errorBox.hidden = true;
+    this.importButton.disabled = true;
+    this.importButton.textContent = "Import";
+    this.analyzer
+      .analyze(
+        this.csvText,
+        { delimiter: this.delimiter(), hasHeader: this.headerCheckbox.checked },
+        (percent) => {
+          if (token !== this.parseToken) return;
+          this.fileMeta.textContent = `${reading}${percent}%`;
+        },
+      )
+      .then((analysis) => {
+        if (token !== this.parseToken) return;
+        this.parsing = false;
+        this.analysis = analysis;
+        this.fileMeta.replaceChildren(
+          `${this.filename} · ${sizeKb} kB · `,
+          strong(`${formatCount(analysis.rowCount)} rows × ${analysis.columns.length} columns`),
+          " detected",
+        );
+        this.renderPreview(analysis);
+        this.errorBox.hidden = true;
+        this.importButton.disabled = false;
+        this.importButton.textContent =
+          `Import ${formatCount(analysis.rowCount)} row${analysis.rowCount === 1 ? "" : "s"}`;
+      })
+      .catch((err: unknown) => {
+        if (token !== this.parseToken) return;
+        this.parsing = false;
+        this.analysis = null;
+        this.errorBox.textContent = (err as Error)?.message ?? String(err);
+        this.errorBox.hidden = false;
+        this.preview.replaceChildren();
+        this.fileMeta.textContent = `${this.filename} · ${sizeKb} kB`;
+        this.importButton.disabled = true;
+        this.importButton.textContent = "Import";
       });
-      this.fileMeta.replaceChildren();
-      this.fileMeta.append(
-        `${this.filename} · ${sizeKb} kB · `,
-        strong(`${formatCount(parsed.rows.length)} rows × ${parsed.columns.length} columns`),
-        " detected",
-      );
-      this.renderPreview(parsed);
-      this.errorBox.hidden = true;
-      this.importButton.disabled = false;
-      this.importButton.textContent =
-        `Import ${formatCount(parsed.rows.length)} row${parsed.rows.length === 1 ? "" : "s"}`;
-    } catch (err) {
-      this.errorBox.textContent = (err as Error)?.message ?? String(err);
-      this.errorBox.hidden = false;
-      this.preview.replaceChildren();
-      this.fileMeta.textContent = `${this.filename} · ${sizeKb} kB`;
-      this.importButton.disabled = true;
-      this.importButton.textContent = "Import";
-    }
   }
 
   private setImporting(importing: boolean): void {
@@ -214,35 +248,27 @@ export class ImportModal {
     this.delimiterSelect.disabled = importing;
     this.headerCheckbox.disabled = importing;
     if (importing) this.importButton.textContent = "Importing…";
+    else if (this.analysis) {
+      this.importButton.textContent =
+        `Import ${formatCount(this.analysis.rowCount)} row${this.analysis.rowCount === 1 ? "" : "s"}`;
+    } else this.importButton.textContent = "Import";
   }
 
   private async submit(): Promise<void> {
-    if (this.importing || !this.onImport || !this.csvText) return;
+    if (this.importing || !this.onImport || !this.csvText || !this.analysis) return;
     const name = sanitizeTableName(this.nameInput.value);
-    let parsed: ParsedCsv;
-    try {
-      parsed = parseCsv(this.csvText, {
-        delimiter: this.delimiter(),
-        hasHeader: this.headerCheckbox.checked,
-      });
-    } catch (err) {
-      this.showError((err as Error)?.message ?? String(err));
-      return;
-    }
     const onImported = this.onImported;
     this.setImporting(true);
     try {
       await this.onImport({
         tableName: name,
-        parsed,
         csvText: this.csvText,
         delimiter: this.delimiter(),
         hasHeader: this.headerCheckbox.checked,
-        rows: parsed.rows.length,
+        rows: this.analysis.rowCount,
       });
     } catch (err) {
       this.setImporting(false);
-      this.refresh();
       this.showError((err as Error)?.message ?? String(err));
       return;
     }
@@ -261,18 +287,17 @@ export class ImportModal {
     return value === "\\t" ? "\t" : value;
   }
 
-  private renderPreview(parsed: ParsedCsv): void {
+  private renderPreview(analysis: CsvAnalysis): void {
     const table = document.createElement("table");
     const headRow = document.createElement("tr");
-    for (const column of parsed.columns) {
+    for (const column of analysis.columns) {
       const th = document.createElement("th");
       th.textContent = column;
       headRow.append(th);
     }
     table.append(headRow);
 
-    const shown = parsed.rows.slice(0, 5);
-    for (const row of shown) {
+    for (const row of analysis.previewRows) {
       const tr = document.createElement("tr");
       for (const value of row) {
         const td = document.createElement("td");

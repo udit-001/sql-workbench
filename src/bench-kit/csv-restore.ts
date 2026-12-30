@@ -1,4 +1,4 @@
-import { buildImportScript, parseCsv } from "./csv";
+import type { CsvWorkerPort } from "./csv-worker";
 import type { ImportedTable } from "./csv-store";
 import type { Engine } from "./engine";
 
@@ -11,7 +11,11 @@ export async function hasImportNameConflict(engine: Engine, name: string): Promi
   return outcome.rows.length > 0;
 }
 
-export async function restoreCsvImports(engine: Engine, saved: ImportedTable[]) {
+export async function restoreCsvImports(
+  engine: Engine,
+  saved: ImportedTable[],
+  csv: Pick<CsvWorkerPort, "buildScript">,
+) {
   const restored = new Map<string, ImportedTable>();
   const conflicts: string[] = [];
   const failures: { name: string; message: string }[] = [];
@@ -20,16 +24,13 @@ export async function restoreCsvImports(engine: Engine, saved: ImportedTable[]) 
       conflicts.push(table.name);
       continue;
     }
-    const outcome = await engine.run(
-      buildImportScript(
-        table.name,
-        parseCsv(table.csvText, {
-          delimiter: table.delimiter,
-          hasHeader: table.hasHeader,
-        }),
-        { replace: false },
-      ),
+    const script = await csv.buildScript(
+      table.name,
+      table.csvText,
+      { delimiter: table.delimiter, hasHeader: table.hasHeader },
+      false,
     );
+    const outcome = await engine.run(script);
     if (outcome.kind === "error") failures.push({ name: table.name, message: outcome.message });
     else restored.set(table.name, table);
   }

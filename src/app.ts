@@ -12,11 +12,12 @@ import styles from "./styles.css?inline";
 import { Bench, mutatesData, type CheckResult } from "./bench-kit/bench";
 import { gradedAttempt, resolveRunAttempt, runAttempt, type AttemptDeps } from "./bench-kit/attempt";
 import { createCoalescedQueue } from "./bench-kit/coalesced-queue";
-import { buildImportScript, importNameKey } from "./bench-kit/csv";
+import { importNameKey } from "./bench-kit/csv";
 import { DatasetState } from "./bench-kit/dataset-state";
 import { createEmptyStateTracker } from "./bench-kit/empty-state";
 import { hasImportNameConflict, restoreCsvImports } from "./bench-kit/csv-restore";
 import { createImportFlow } from "./bench-kit/import-flow";
+import { CsvWorker } from "./bench-kit/csv-worker";
 import { deleteImportedTable, listImportedTables, saveImportedTable, type ImportedTable } from "./bench-kit/csv-store";
 import { eventsToMarkdown } from "./bench-kit/export-markdown";
 import { formatCount } from "./bench-kit/format";
@@ -298,6 +299,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   }
 
   const engine = WasmEngine.spawn();
+  const csv = CsvWorker.spawn();
 
   const editor = $<HTMLTextAreaElement>("editor");
   const resetButton = $<HTMLButtonElement>("reset-btn");
@@ -756,7 +758,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   async function replayImports(): Promise<void> {
     liveImports.clear();
     importRestoreNotice = "";
-    const { restored, conflicts, failures } = await restoreCsvImports(engine, await listImportedTables(namespace));
+    const { restored, conflicts, failures } = await restoreCsvImports(engine, await listImportedTables(namespace), csv);
     liveImports = restored;
     const notices: string[] = [];
     if (conflicts.length > 0) {
@@ -919,18 +921,21 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   const MAX_CSV_BYTES = 50 * 1024 * 1024;
   const MAX_CSV_MB = MAX_CSV_BYTES / (1024 * 1024);
 
-  const importModal = new ImportModal({
-    overlay: $("import-overlay"),
-    fileMeta: $("import-filemeta"),
-    preview: $("import-preview"),
-    nameInput: $<HTMLInputElement>("import-name"),
-    delimiterSelect: $<HTMLSelectElement>("import-delimiter"),
-    headerCheckbox: $<HTMLInputElement>("import-header"),
-    importButton: $<HTMLButtonElement>("import-go"),
-    cancelButton: $<HTMLButtonElement>("import-cancel"),
-    cancelAllButton: $<HTMLButtonElement>("import-cancel-all"),
-    errorBox: $("import-error"),
-  });
+  const importModal = new ImportModal(
+    {
+      overlay: $("import-overlay"),
+      fileMeta: $("import-filemeta"),
+      preview: $("import-preview"),
+      nameInput: $<HTMLInputElement>("import-name"),
+      delimiterSelect: $<HTMLSelectElement>("import-delimiter"),
+      headerCheckbox: $<HTMLInputElement>("import-header"),
+      importButton: $<HTMLButtonElement>("import-go"),
+      cancelButton: $<HTMLButtonElement>("import-cancel"),
+      cancelAllButton: $<HTMLButtonElement>("import-cancel-all"),
+      errorBox: $("import-error"),
+    },
+    csv,
+  );
 
   async function executeImport(
     filename: string,
@@ -946,9 +951,15 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       throw new Error(`"${selection.tableName}" is already in use — pick another table name.`);
     }
 
+    const script = await csv.buildScript(
+      selection.tableName,
+      selection.csvText,
+      { delimiter: selection.delimiter, hasHeader: selection.hasHeader },
+      replace,
+    );
     let outcome;
     try {
-      outcome = await engine.run(buildImportScript(selection.tableName, selection.parsed, { replace }));
+      outcome = await engine.run(script);
     } catch (err) {
       console.error("[sql-workbench] import hit an engine failure", err);
       if (engine.dead || err instanceof WorkerRpcError) await recoverEngine();
@@ -1132,6 +1143,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       delete host.dataset.view;
       host.innerHTML = "";
       engine.dispose();
+      csv.dispose();
     },
   };
 }

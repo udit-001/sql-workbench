@@ -1,3 +1,5 @@
+import { parseCsv } from "../src/bench-kit/csv";
+import type { CsvAnalyzer } from "../src/bench-kit/csv-worker";
 import { ImportModal } from "../src/ui/import-modal";
 
 type Listener = (event: unknown) => void;
@@ -109,14 +111,14 @@ export class FakeDocument {
   }
 }
 
-export function deferred(): {
-  promise: Promise<void>;
-  resolve: () => void;
+export function deferred<T = void>(): {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
   reject: (reason: unknown) => void;
 } {
-  let resolve!: () => void;
+  let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
-  const promise = new Promise<void>((res, rej) => {
+  const promise = new Promise<T>((res, rej) => {
     resolve = res;
     reject = rej;
   });
@@ -136,7 +138,21 @@ export function restoreGlobals(): void {
   else globals.window = previousWindow;
 }
 
-export function setupImportModal() {
+export function parseAnalyzer(): CsvAnalyzer {
+  return {
+    async analyze(text, options) {
+      const parsed = parseCsv(text, options);
+      return {
+        columns: parsed.columns,
+        rowCount: parsed.rows.length,
+        previewRows: parsed.rows.slice(0, 5),
+      };
+    },
+    cancel() {},
+  };
+}
+
+export function setupImportModal(analyzer: CsvAnalyzer = parseAnalyzer()) {
   const document = new FakeDocument();
   const timers: Array<() => void> = [];
   const globals = globalThis as { document?: unknown; window?: unknown };
@@ -171,7 +187,10 @@ export function setupImportModal() {
     elements.cancelButton,
     elements.importButton,
   ];
-  const modal = new ImportModal(elements as unknown as ConstructorParameters<typeof ImportModal>[0]);
+  const modal = new ImportModal(
+    elements as unknown as ConstructorParameters<typeof ImportModal>[0],
+    analyzer,
+  );
   return {
     document,
     elements,

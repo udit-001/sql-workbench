@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CsvAnalysis } from "../src/bench-kit/csv";
+import type { CsvAnalyzer } from "../src/bench-kit/csv-worker";
 import type { ImportSelection } from "../src/ui/import-modal";
 import { deferred, flush, restoreGlobals, setupImportModal } from "./import-dom";
 
@@ -119,5 +121,63 @@ describe("ImportModal import lifecycle", () => {
     await flush();
 
     expect(hooks).toEqual(["first"]);
+  });
+
+  it("shows reading progress and keeps Import disabled until the analysis lands", async () => {
+    const gate = deferred();
+    let onProgress: ((percent: number) => void) | undefined;
+    const analyzer: CsvAnalyzer = {
+      analyze(_text, _options, progress) {
+        onProgress = progress;
+        return gate.promise.then(() => ({
+          columns: ["id", "name"],
+          rowCount: 2,
+          previewRows: [
+            ["1", "Ada"],
+            ["2", "Lin"],
+          ],
+        }));
+      },
+      cancel() {},
+    };
+    const { elements, modal } = setupImportModal(analyzer);
+
+    await modal.openFor("people.csv", CSV);
+    expect(elements.importButton.disabled).toBe(true);
+    expect(elements.fileMeta.textContent).toContain("Reading file… 0%");
+    onProgress?.(45);
+    expect(elements.fileMeta.textContent).toContain("Reading file… 45%");
+
+    gate.resolve();
+    await flush();
+    expect(elements.importButton.disabled).toBe(false);
+    expect(elements.importButton.textContent).toBe("Import 2 rows");
+    const meta = elements.fileMeta.children
+      .map((child) => (typeof child === "string" ? child : (child as { textContent: string }).textContent))
+      .join("");
+    expect(meta).toContain("2 rows × 2 columns");
+  });
+
+  it("cancels an in-flight read on Cancel and reports the closed modal", async () => {
+    const gate = deferred<CsvAnalysis>();
+    const cancel = vi.fn();
+    const analyzer: CsvAnalyzer = {
+      analyze: () => gate.promise,
+      cancel,
+    };
+    const { elements, modal, flushTimers } = setupImportModal(analyzer);
+    let closed = 0;
+    modal.onClosed(() => closed++);
+
+    await modal.openFor("people.csv", CSV);
+    elements.cancelButton.dispatch("click");
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(closed).toBe(1);
+    expect(elements.overlay.classList.contains("closing")).toBe(true);
+    gate.reject(new Error("cancelled"));
+    await flush();
+    expect(elements.errorBox.hidden).toBe(true);
+    flushTimers();
+    expect(modal.isOpen()).toBe(false);
   });
 });

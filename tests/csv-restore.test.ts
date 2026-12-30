@@ -1,5 +1,6 @@
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { buildImportScript, parseCsv } from "../src/bench-kit/csv";
 import { hasImportNameConflict, restoreCsvImports } from "../src/bench-kit/csv-restore";
 import type { ImportedTable } from "../src/bench-kit/csv-store";
 import type { Engine, SqlValue } from "../src/bench-kit/engine";
@@ -28,6 +29,17 @@ const engine: Engine = {
   },
 };
 
+const builder = {
+  async buildScript(
+    name: string,
+    text: string,
+    options: { delimiter: string; hasHeader: boolean },
+    replace: boolean,
+  ): Promise<string> {
+    return buildImportScript(name, parseCsv(text, options), { replace });
+  },
+};
+
 function saved(name: string, title: string): ImportedTable {
   return { name, filename: `${name}.csv`, csvText: `title\n${title}`, delimiter: ",", hasHeader: true, rows: 1, importedAt: 0 };
 }
@@ -42,7 +54,7 @@ describe("restoring saved CSVs after seeding", () => {
     const records = [books, notes];
     db.exec("CREATE TABLE Books (title); INSERT INTO Books VALUES ('Sample book');");
 
-    const result = await restoreCsvImports(engine, records);
+    const result = await restoreCsvImports(engine, records, builder);
     expect(result.conflicts).toEqual(["books"]);
     expect(result.failures).toEqual([]);
     expect(result.restored).toEqual(new Map([["notes", notes]]));
@@ -50,7 +62,7 @@ describe("restoring saved CSVs after seeding", () => {
     expect(await engine.run("SELECT title FROM notes")).toMatchObject({ rows: [["My note"]] });
 
     db.exec("DROP TABLE books; DROP TABLE notes;");
-    const retry = await restoreCsvImports(engine, records);
+    const retry = await restoreCsvImports(engine, records, builder);
     expect(retry.restored.get("books")).toEqual(books);
     expect(await engine.run("SELECT title FROM books")).toMatchObject({ rows: [["Saved CSV book"]] });
   });
@@ -68,7 +80,7 @@ describe("restoring saved CSVs after seeding", () => {
 
   it("skips a saved customer import during replay without dropping sample Customer", async () => {
     db.exec("CREATE TABLE Customer (CustomerId INTEGER); INSERT INTO Customer VALUES (7);");
-    const result = await restoreCsvImports(engine, [saved("customer", "CSV customer")]);
+    const result = await restoreCsvImports(engine, [saved("customer", "CSV customer")], builder);
     expect(result.conflicts).toEqual(["customer"]);
     expect(result.failures).toEqual([]);
     expect(result.restored.size).toBe(0);
