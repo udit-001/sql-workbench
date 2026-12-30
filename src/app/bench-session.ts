@@ -1,4 +1,5 @@
 import { Bench } from "../bench-kit/bench";
+import { createCsvTables } from "../bench-kit/csv-tables";
 import { CsvWorker } from "../bench-kit/csv-worker";
 import { FixtureError, fetchDataset } from "../bench-kit/fixture";
 import { resolveBootPrefill } from "../bench-kit/prefill";
@@ -13,7 +14,7 @@ import { WasmEngine } from "../bench-kit/wasm/wasm-engine";
 import { createBenchViews } from "../ui/bench-views";
 import { createCsvImports } from "../ui/csv-imports";
 import { DomUi } from "../ui/dom-ui";
-import { createJournalSession } from "../ui/journal-session";
+import { createJournalPanel } from "../ui/journal-panel";
 import { createProblemSlot } from "../ui/problem-slot";
 import { createSchemaView } from "../ui/schema-view";
 import { createSqlEditor } from "../ui/sql-editor";
@@ -76,7 +77,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     setStatus: (message) => ui.setStatus(message),
     notice: () => imports.notice(),
   });
-  const journal = createJournalSession({
+  const journal = createJournalPanel({
     namespace: opts.namespace,
     list: $("history-list"),
     count: $("history-count"),
@@ -120,13 +121,21 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     onDiagramView: () => schema.activateDiagram(),
   });
 
+  const tables = createCsvTables({
+    engine,
+    csv,
+    namespace: opts.namespace,
+    recordEvent: journal.recordEvent,
+    refreshSchema: () => schema.refresh(),
+  });
+
   const schema = createSchemaView({
     engine,
     schemaPanelContainer: $("schema-panel"),
     diagramContainer: $("diagram-pane"),
     emptyState: $("empty-state"),
     insertIdentifier: (identifier) => editor.insertIdentifier(identifier),
-    findImport: (name) => imports.find(name),
+    findImport: (name) => tables.find(name),
     removeImport: (name) => imports.remove(name),
     getDatasetTitle: () => state.dataset.current.title,
     isDiagramView: () => host.dataset.view === "diagram",
@@ -135,9 +144,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
 
   const imports = createCsvImports({
     host,
-    engine,
-    csv,
-    namespace: opts.namespace,
+    analyzer: csv,
     modalElements: {
       overlay: $("import-overlay"),
       fileMeta: $("import-filemeta"),
@@ -153,8 +160,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     importButton: $<HTMLButtonElement>("import-btn"),
     editor,
     state,
-    recordEvent: journal.recordEvent,
-    refreshSchema: () => schema.refresh(),
+    tables,
     selectView: (view) => views.select(view),
     recoverEngine: () => recoverEngine(),
   });

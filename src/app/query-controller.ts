@@ -8,7 +8,10 @@ import type { Bench, CheckResult } from "../bench-kit/bench";
 import { mutatesData } from "../bench-kit/bench";
 import type { Outcome } from "../bench-kit/engine";
 import type { RecoveryReason } from "../bench-kit/recovery";
-import type { JournalSession } from "../ui/journal-session";
+import type { SchemaSession } from "../bench-kit/schema-session";
+import type { JournalSession } from "../bench-kit/journal-session";
+import type { CsvImports } from "../ui/csv-imports";
+import type { BenchViews } from "../ui/bench-views";
 import type { ProblemSlot } from "../ui/problem-slot";
 import type { SqlEditor } from "../ui/sql-editor";
 import type { WasmEngine } from "../bench-kit/wasm/wasm-engine";
@@ -26,15 +29,9 @@ export interface QueryControllerOptions {
   editor: SqlEditor;
   problem: ProblemSlot;
   attempts: JournalSession["attempts"];
-  schema: {
-    refresh(): Promise<void>;
-  };
-  imports: {
-    isModalOpen(): boolean;
-  };
-  views: {
-    showResultsAfterCompletion(): void;
-  };
+  schema: Pick<SchemaSession, "refresh">;
+  imports: Pick<CsvImports, "isModalOpen">;
+  views: Pick<BenchViews, "showResultsAfterCompletion">;
   recoverEngine(reason: RecoveryReason): Promise<void>;
   runButton: HTMLButtonElement;
   checkButton: HTMLButtonElement;

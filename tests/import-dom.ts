@@ -38,22 +38,33 @@ export class FakeElement {
     this.listeners.set(type, listeners);
   }
 
+  removeEventListener(type: string, listener: Listener): void {
+    const listeners = this.listeners.get(type) ?? [];
+    this.listeners.set(type, listeners.filter((entry) => entry !== listener));
+  }
+
   dispatch(type: string, event: unknown = {}): void {
     for (const listener of this.listeners.get(type) ?? []) listener(event);
   }
 
   replaceChildren(...children: unknown[]): void {
-    this.children.splice(0, this.children.length, ...children);
-    for (const child of children) {
-      if (child instanceof FakeElement) child.parentElement = this;
-    }
+    this.children.splice(0, this.children.length);
+    this.append(...children);
   }
 
   append(...children: unknown[]): void {
     for (const child of children) {
+      if (child instanceof FakeFragment) {
+        this.append(...child.children);
+        continue;
+      }
       if (child instanceof FakeElement) child.parentElement = this;
       this.children.push(child);
     }
+  }
+
+  click(): void {
+    this.dispatch("click");
   }
 
   focus(): void {
@@ -85,12 +96,24 @@ export class FakeElement {
   }
 }
 
+export class FakeFragment {
+  readonly children: unknown[] = [];
+
+  append(...children: unknown[]): void {
+    this.children.push(...children);
+  }
+}
+
 export class FakeDocument {
   activeElement: FakeElement | null = null;
   private readonly listeners = new Map<string, Listener[]>();
 
-  createElement(): FakeElement {
+  createElement(_tag?: string): FakeElement {
     return new FakeElement(this);
+  }
+
+  createDocumentFragment(): FakeFragment {
+    return new FakeFragment();
   }
 
   addEventListener(type: string, listener: Listener): void {

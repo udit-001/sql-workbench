@@ -1,10 +1,12 @@
 import type { Bench } from "../bench-kit/bench";
+import type { CsvTables } from "../bench-kit/csv-tables";
 import type { DatasetLoader } from "../bench-kit/dataset-state";
 import type { Engine } from "../bench-kit/engine";
 import { fetchDataset, type Fixture } from "../bench-kit/fixture";
 import type { WorkbenchEvent } from "../bench-kit/journal";
 import { starterQuery } from "../bench-kit/prefill";
 import { loadSchema } from "../bench-kit/schema";
+import type { SchemaSession } from "../bench-kit/schema-session";
 import { WorkerRpcError } from "../bench-kit/wasm/worker-rpc";
 import { DEMO_DATASET } from "../demo-dataset";
 import type { ProblemSlot } from "../ui/problem-slot";
@@ -23,13 +25,8 @@ export interface DatasetControllerOptions {
   datasetChip: HTMLElement;
   resetButton: HTMLButtonElement;
   emptyLoadButton: HTMLButtonElement;
-  imports: {
-    replay(): Promise<void>;
-    notice(): string;
-  };
-  schema: {
-    refresh(): Promise<void>;
-  };
+  imports: Pick<CsvTables, "replay" | "notice">;
+  schema: Pick<SchemaSession, "refresh">;
   recordEvent(event: WorkbenchEvent): Promise<void>;
   recoverEngine(): Promise<void>;
 }

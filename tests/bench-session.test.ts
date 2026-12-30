@@ -83,8 +83,8 @@ vi.mock("../src/ui/sql-editor", () => ({
 vi.mock("../src/ui/problem-slot", () => ({
   createProblemSlot: () => h.ctx.problem,
 }));
-vi.mock("../src/ui/journal-session", () => ({
-  createJournalSession: () => h.ctx.journal,
+vi.mock("../src/ui/journal-panel", () => ({
+  createJournalPanel: () => h.ctx.journal,
 }));
 vi.mock("../src/ui/bench-views", () => ({
   createBenchViews: () => h.ctx.views,

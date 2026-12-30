@@ -1,14 +1,9 @@
 import { sanitizeTableName, type CsvAnalysis } from "../bench-kit/csv";
+import type { CsvImportSelection } from "../bench-kit/csv-tables";
 import type { CsvAnalyzer } from "../bench-kit/csv-worker";
 import { formatCount } from "../bench-kit/format";
 
-export interface ImportSelection {
-  tableName: string;
-  csvText: string;
-  delimiter: string;
-  hasHeader: boolean;
-  rows: number;
-}
+export type ImportSelection = CsvImportSelection;
 
 /**
  * The Import CSV modal (LEARN-204): file meta, preview rows,
