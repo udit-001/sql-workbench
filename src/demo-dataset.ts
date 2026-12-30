@@ -5,6 +5,8 @@
  * real case to prove.
  */
 export interface Dataset {
+  /** Slug identifier journaled as the dataset id. */
+  id: string;
   /** Short identifier shown in the topbar sample-data chip. */
   title: string;
   statements: string[];
@@ -12,6 +14,7 @@ export interface Dataset {
 }
 
 export const DEMO_DATASET: Dataset = {
+  id: "demo",
   title: "demo",
   statements: [
     `CREATE TABLE customers (

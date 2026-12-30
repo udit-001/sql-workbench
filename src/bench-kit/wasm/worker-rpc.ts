@@ -7,6 +7,9 @@
  * dispose marks the RPC dead, fails every pending caller, and fails
  * future calls fast instead of leaving them hanging.
  *
+ * Calls are chained one at a time on the main thread, so a deadline
+ * measures only its own execution, not time spent queued behind another call.
+ *
  * The worker protocol is:
  *   main   → { id, ...request }
  *   worker → { id, ok: true, result } | { id, ok: false, error }
@@ -48,9 +51,16 @@ interface PendingCall {
   timer?: ReturnType<typeof setTimeout>;
 }
 
+interface QueuedCall extends PendingCall {
+  id: number;
+  timeoutMs?: number | undefined;
+  message: Record<string, unknown>;
+}
+
 export class WorkerRpc {
   private nextId = 1;
-  private readonly pending = new Map<number, PendingCall>();
+  private readonly queue: QueuedCall[] = [];
+  private inFlight: QueuedCall | null = null;
   private dead: WorkerRpcError | null = null;
 
   /** True once the worker errored, a deadline blew, or dispose ran.
@@ -73,18 +83,14 @@ export class WorkerRpc {
     if (this.dead) return Promise.reject(this.dead);
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
-      const entry: PendingCall = { resolve: resolve as (value: unknown) => void, reject };
-      if (opts.timeoutMs && opts.timeoutMs > 0) {
-        entry.timer = setTimeout(() => {
-          this.markDead(
-            new WorkerRpcError(
-              `no reply from the worker within ${opts.timeoutMs}ms — the worker is stuck`,
-            ),
-          );
-        }, opts.timeoutMs);
-      }
-      this.pending.set(id, entry);
-      this.endpoint.postMessage({ id, ...request });
+      this.queue.push({
+        id,
+        message: { id, ...request },
+        timeoutMs: opts.timeoutMs,
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+      this.pump();
     });
   }
 
@@ -93,14 +99,32 @@ export class WorkerRpc {
     this.markDead(new WorkerRpcError("the engine was disposed"));
   }
 
+  /** The deadline starts at dispatch, not enqueue: queue time never
+      counts as execution. */
+  private pump(): void {
+    if (this.inFlight || this.dead) return;
+    const next = this.queue.shift();
+    if (!next) return;
+    this.inFlight = next;
+    if (next.timeoutMs && next.timeoutMs > 0) {
+      next.timer = setTimeout(() => {
+        this.markDead(
+          new WorkerRpcError(`no reply from the worker within ${next.timeoutMs}ms — the worker is stuck`),
+        );
+      }, next.timeoutMs);
+    }
+    this.endpoint.postMessage(next.message);
+  }
+
   private receive(reply: RpcReply): void {
     if (typeof reply?.id !== "number") return; // stale/foreign message
-    const waiter = this.pending.get(reply.id);
-    if (!waiter) return; // late reply after a deadline — nothing left to wake
-    this.pending.delete(reply.id);
+    const waiter = this.inFlight;
+    if (!waiter || waiter.id !== reply.id) return; // late reply — nothing left to wake
+    this.inFlight = null;
     if (waiter.timer) clearTimeout(waiter.timer);
     if (reply.ok) waiter.resolve(reply.result);
     else waiter.reject(new Error(reply.error ?? "worker failure"));
+    this.pump();
   }
 
   /**
@@ -111,11 +135,13 @@ export class WorkerRpc {
   private markDead(err: WorkerRpcError): void {
     if (this.dead) return;
     this.dead = err;
-    for (const waiter of this.pending.values()) {
+    const failed: QueuedCall[] = this.queue.splice(0);
+    if (this.inFlight) failed.unshift(this.inFlight);
+    this.inFlight = null;
+    for (const waiter of failed) {
       if (waiter.timer) clearTimeout(waiter.timer);
       waiter.reject(err);
     }
-    this.pending.clear();
     this.opts.onDead?.(err);
   }
 }

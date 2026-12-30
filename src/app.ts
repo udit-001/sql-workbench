@@ -10,6 +10,7 @@
  */
 import styles from "./styles.css?inline";
 import { Bench, mutatesData, type CheckResult } from "./bench-kit/bench";
+import { gradedAttempt, runAttempt, type AttemptDeps } from "./bench-kit/attempt";
 import { createCoalescedQueue } from "./bench-kit/coalesced-queue";
 import { buildImportScript, importNameKey } from "./bench-kit/csv";
 import { DatasetState } from "./bench-kit/dataset-state";
@@ -531,26 +532,26 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     fixture: () => dataset.current.id,
   });
 
-  async function withRecovery<T>(action: () => Promise<T>): Promise<T | undefined> {
-    try {
-      return await action();
-    } catch (err) {
+  const attemptDeps: AttemptDeps = {
+    // The rejection object is the death certificate: by the time this
+    // runs, another caller may already have recovered the engine, so the
+    // current dead-flag alone would misreport a healthy engine.
+    isEngineFailure: (err) => engine.dead || err instanceof WorkerRpcError,
+    recover: async (err) => {
       console.error("[sql-workbench] engine failure", err);
-      // The rejection object is the death certificate: by the time this
-      // catch runs, another caller may already have recovered the engine,
-      // so the current dead-flag alone would misreport a healthy engine.
-      if (engine.dead || err instanceof WorkerRpcError) {
-        await serializeDataChange(recoverEngine);
-        return undefined; // the failed query was lost; the editor still has it
-      }
+      await serializeDataChange(recoverEngine);
+      return !engine.dead;
+    },
+    onFatal: (err) => {
+      console.error("[sql-workbench] engine failure", err);
       ui.showBootError("The database engine failed — reload the page to restart it.");
-      return undefined;
-    }
-  }
+    },
+  };
 
   /** Submit what's in the editor; blank is a no-op; journaled immediately. */
   async function run(sql: string, actor?: "learner" | "agent"): Promise<Outcome | undefined> {
-    const outcome = await withRecovery(() => bench.submit(sql));
+    const attempt = await runAttempt(sql, () => bench.submit(sql), attemptDeps);
+    const outcome = attempt.status === "ok" ? attempt.value : undefined;
     // Blank queries are a no-op; real runs land in the journal immediately.
     // Dirty tracking lives in Bench: submit() is its single writer.
     if (outcome) await attempts.run(sql.trim(), outcome, actor);
@@ -566,14 +567,25 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     return outcome;
   }
 
-  async function checkAnswer(sql: string, actor?: "learner" | "agent"): Promise<CheckResult | undefined> {
-    const loadedProblem = problem;
-    const result = await withRecovery(() => bench.check(sql));
-    if (result) {
-      await attempts.check(sql.trim(), result.outcome, loadedProblem, result.verdict, actor);
-    }
+  async function recordCheck(
+    sql: string,
+    result: CheckResult,
+    loadedProblem: Problem | null,
+    actor?: "learner" | "agent",
+  ): Promise<CheckResult> {
+    await attempts.check(sql.trim(), result.outcome, loadedProblem, result.verdict, actor);
     if (actor === "agent") ui.setStatus("Agent run — see the result above");
     return result;
+  }
+
+  async function checkAnswer(sql: string, actor?: "learner" | "agent"): Promise<CheckResult | undefined> {
+    const loadedProblem = problem;
+    const attempt = await runAttempt(sql, () => bench.check(sql), attemptDeps);
+    if (attempt.status === "blank") return undefined;
+    if (attempt.status === "failed") throw attempt.error;
+    const result = attempt.value;
+    if (!result) return undefined;
+    return recordCheck(sql, result, loadedProblem, actor);
   }
 
   let recovering = false;
@@ -609,7 +621,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
 
   $("run-btn").addEventListener("click", () => void run(editor.value));
   checkButton.addEventListener("click", () => {
-    if (!checkButton.disabled) void checkAnswer(editor.value);
+    if (!checkButton.disabled) void checkAnswer(editor.value).catch(() => {});
   });
   host.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
@@ -619,7 +631,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       if (event.shiftKey) {
         if (!problem || checkButton.disabled) return;
         event.preventDefault();
-        void checkAnswer(editor.value);
+        void checkAnswer(editor.value).catch(() => {});
         return;
       }
       // The click path is guarded by the disabled button; the keyboard
@@ -1009,7 +1021,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   /* Empty state: Load sample dataset button seeds the demo and hides the banner. */
   $("empty-load-demo").addEventListener("click", () => {
     void serializeDataChange(async () => {
-      await loadDataset(DEMO_DATASET.title, DEMO_DATASET.title, DEMO_DATASET.statements, {
+      await loadDataset(DEMO_DATASET.id, DEMO_DATASET.title, DEMO_DATASET.statements, {
         starterQuery: DEMO_DATASET.sampleQuery,
       });
       seedStatus("Sample dataset loaded");
@@ -1058,9 +1070,10 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     },
     problem: () => problem,
     async runGraded(sql, runOpts) {
-      const result = await checkAnswer(sql, runOpts?.actor ?? "learner");
-      if (!result) throw new Error("blank query — nothing to run");
-      return result;
+      const loadedProblem = problem;
+      const actor = runOpts?.actor ?? "learner";
+      const result = await gradedAttempt(sql, () => bench.check(sql), attemptDeps);
+      return recordCheck(sql, result, loadedProblem, actor);
     },
     reset: () => resetDataset(),
     setDataset,
