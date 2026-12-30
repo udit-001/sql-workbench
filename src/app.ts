@@ -14,6 +14,7 @@ import { gradedAttempt, runAttempt, type AttemptDeps } from "./bench-kit/attempt
 import { createCoalescedQueue } from "./bench-kit/coalesced-queue";
 import { buildImportScript, importNameKey } from "./bench-kit/csv";
 import { DatasetState } from "./bench-kit/dataset-state";
+import { createEmptyStateTracker } from "./bench-kit/empty-state";
 import { hasImportNameConflict, restoreCsvImports } from "./bench-kit/csv-restore";
 import { createImportFlow } from "./bench-kit/import-flow";
 import { deleteImportedTable, listImportedTables, saveImportedTable, type ImportedTable } from "./bench-kit/csv-store";
@@ -31,12 +32,13 @@ import { parseProblem, type Problem } from "./bench-kit/problem";
 import { layoutTables, loadRelations, loadSchema } from "./bench-kit/schema";
 import { createThemeController } from "./bench-kit/theme-controller";
 import type { Theme } from "./bench-kit/theme";
-import { currentViewState, type ViewState } from "./bench-kit/view-state";
+import { currentViewState, viewAfterCompletion, type ViewState } from "./bench-kit/view-state";
 import { WasmEngine } from "./bench-kit/wasm/wasm-engine";
 import { WorkerRpcError } from "./bench-kit/wasm/worker-rpc";
 import { DEMO_DATASET } from "./demo-dataset";
 import { DiagramPane } from "./ui/diagram";
 import { DomUi } from "./ui/dom-ui";
+import { attachEditorKeys } from "./ui/editor-keys";
 import { HistoryTab } from "./ui/history-tab";
 import { ImportModal, type ImportSelection } from "./ui/import-modal";
 import { SchemaPanel } from "./ui/schema-panel";
@@ -71,6 +73,7 @@ export const BENCH_TEMPLATE = `
     <div class="ed-tools">
       <button class="run" part="run-button" id="run-btn">▸ Run query</button>
       <button class="check" part="check-button" id="check-btn" hidden title="Check your answer against the original data">Check answer</button>
+      <button class="ghost stop" id="stop-btn" hidden title="Stop the running query">Stop</button>
       <button class="ghost" part="reset-button" id="reset-btn" title="Restore the original sample data">Reset data</button>
       <span class="spacer"></span>
       <span class="kbd-hint"><kbd id="modkey">Ctrl</kbd>+<kbd>Enter</kbd> to run · <kbd id="modkey-check">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> to check</span>
@@ -280,12 +283,11 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   if (opts.mode === "card") host.dataset.mode = "card";
 
   /* --- Empty state (tableCount tracking) -------------------------------- */
-  let tableCount = 0;
+  const emptyStateTracker = createEmptyStateTracker();
   const emptyState = $("empty-state");
 
   function updateEmptyState(count: number): void {
-    if (count === tableCount) return;
-    tableCount = count;
+    if (!emptyStateTracker.apply(count)) return;
     emptyState.hidden = count > 0;
     opts.onStateChange?.({ tableCount: count });
   }
@@ -296,11 +298,12 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   const resetButton = $<HTMLButtonElement>("reset-btn");
   const runButton = $<HTMLButtonElement>("run-btn");
   const checkButton = $<HTMLButtonElement>("check-btn");
+  const stopButton = $<HTMLButtonElement>("stop-btn");
 
   /* Live schema names for did-you-mean suggestions on SQL errors. */
   let schemaContext: { tables: string[]; columns: string[] } = { tables: [], columns: [] };
 
-  const ui = new DomUi($("run-btn"), $("results"), $("statusbar"), $("verdict"), () => schemaContext, checkButton);
+  const ui = new DomUi($("run-btn"), $("results"), $("statusbar"), $("verdict"), () => schemaContext, checkButton, stopButton);
   ui.setBlocked(true);
   const bench = new Bench(engine, ui);
 
@@ -390,6 +393,15 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   for (const event of ["keyup", "mouseup", "touchend", "input", "focus"] as const) {
     editor.addEventListener(event, rememberCaret);
   }
+
+  attachEditorKeys(editor, () => {
+    caret = {
+      start: editor.selectionStart ?? 0,
+      end: editor.selectionEnd ?? 0,
+      len: editor.value.length,
+    };
+    refreshHighlight();
+  });
 
   /**
    * Insert an identifier at the remembered caret (default: append), keeping
@@ -551,6 +563,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   /** Submit what's in the editor; blank is a no-op; journaled immediately. */
   async function run(sql: string, actor?: "learner" | "agent"): Promise<Outcome | undefined> {
     const attempt = await runAttempt(sql, () => bench.submit(sql), attemptDeps);
+    if (attempt.status !== "blank") showResultsAfterCompletion();
     const outcome = attempt.status === "ok" ? attempt.value : undefined;
     // Blank queries are a no-op; real runs land in the journal immediately.
     // Dirty tracking lives in Bench: submit() is its single writer.
@@ -582,6 +595,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     const loadedProblem = problem;
     const attempt = await runAttempt(sql, () => bench.check(sql), attemptDeps);
     if (attempt.status === "blank") return undefined;
+    showResultsAfterCompletion();
     if (attempt.status === "failed") throw attempt.error;
     const result = attempt.value;
     if (!result) return undefined;
@@ -623,6 +637,10 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   checkButton.addEventListener("click", () => {
     if (!checkButton.disabled) void checkAnswer(editor.value).catch(() => {});
   });
+  stopButton.addEventListener("click", () => {
+    engine.stop();
+    void serializeDataChange(recoverEngine);
+  });
   host.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       // No hidden runs while the import modal blocks the view — the
@@ -659,6 +677,12 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   const modeObserver = new MutationObserver(onViewInputChange);
   modeObserver.observe(host, { attributes: true, attributeFilter: ["data-mode"] });
   syncPanes();
+
+  function showResultsAfterCompletion(): void {
+    const next = viewAfterCompletion(host, !mobileMedia.matches);
+    if (!next) return;
+    selectView(next, host.querySelector('[data-seg="results"]') ?? host);
+  }
 
   /* Tabs (desktop) + segments (mobile) switch views together. */
   function selectView(view: string, active: Element): void {
@@ -1089,7 +1113,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       theme.followHost();
     },
     get tableCount() {
-      return tableCount;
+      return emptyStateTracker.tableCount;
     },
     dispose() {
       theme.dispose();

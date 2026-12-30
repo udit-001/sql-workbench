@@ -21,7 +21,7 @@ interface DbLike {
     sql: string;
     rowMode: "array";
     columnNames?: string[];
-    resultRows?: SqlValue[][];
+    callback?: (row: SqlValue[]) => void;
   }): unknown;
   close(): unknown;
 }
@@ -90,12 +90,18 @@ async function executeOnDb(
   const t0 = performance.now();
   const columns: string[] = [];
   const collected: SqlValue[][] = [];
+  const fullResult: SqlValue[][] = [];
+  let rowCount = 0;
   try {
     database.exec({
       sql,
       rowMode: "array",
       columnNames: columns,
-      resultRows: collected,
+      callback: (row) => {
+        if (expect) fullResult.push(row);
+        if (rowCount < RESULT_ROW_CAP) collected.push(row);
+        rowCount++;
+      },
     });
   } catch (err) {
     const message = (err as Error)?.message ?? String(err);
@@ -111,19 +117,18 @@ async function executeOnDb(
     return outcome;
   }
   const ms = Math.max(1, Math.round(performance.now() - t0));
-  const rowCount = collected.length;
   const truncated = rowCount > RESULT_ROW_CAP;
   const outcome: Outcome = {
     kind: "ok",
     columns,
-    rows: truncated ? collected.slice(0, RESULT_ROW_CAP) : collected,
+    rows: collected,
     rowCount,
     truncated,
     ms,
   };
   if (expect) {
     outcome.match = matchExpectation(
-      { ...outcome, kind: "ok", rows: collected, truncated: false },
+      { ...outcome, kind: "ok", rows: fullResult, truncated: false },
       expect,
     );
   }

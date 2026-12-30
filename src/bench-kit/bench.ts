@@ -8,14 +8,22 @@ import { gradeProblem } from "./problem";
  */
 export type BenchAction = "run" | "check";
 
+/** A verdict as shown in the UI: a Check's result, marked stale when a
+    later Run left it on screen. */
+export interface BenchVerdict extends StepVerdict {
+  /** True when a Run happened after this Check: kept visible but faded,
+      labelled "From your last check". */
+  stale?: boolean;
+}
+
 export interface BenchUi {
   /** Toggled around each run/check so the surface can show busy state. */
   setRunning(running: boolean, action?: BenchAction): void;
   /** Receives exactly one outcome per completed run/check. */
   showOutcome(outcome: Outcome): void;
   /** Receives the problem verdict after a Check (undefined clears it when
-      no problem is set or a Run replaces an old verdict). */
-  showVerdict?(verdict: StepVerdict | undefined): void;
+      no problem is set; a Run keeps the last verdict marked stale). */
+  showVerdict?(verdict: BenchVerdict | undefined): void;
 }
 
 export const DIRTY_CHECK_NOTE =
@@ -185,10 +193,12 @@ export class Bench {
       host: it grades whatever attempt is submitted against this test
       and hands the verdict to the UI. Navigation is the caller's job. */
   private problem: Problem | null = null;
+  private lastVerdict: StepVerdict | undefined;
 
   setProblem(problem: Problem | null): void {
     this.problem = problem;
     // A swapped slot must not carry the previous problem's verdict.
+    this.lastVerdict = undefined;
     this.ui.showVerdict?.(undefined);
   }
 
@@ -202,7 +212,8 @@ export class Bench {
    * they are infrastructure errors, not learner-visible SQL errors.
    *
    * Run is exploration only: it never passes the problem test to the
-   * engine, never grades, and clears any verdict left by an earlier Check.
+   * engine, never grades, and keeps any verdict left by an earlier Check
+   * visible but marked stale.
    */
   async submit(sql: string): Promise<Outcome | undefined> {
     const query = sql.trim();
@@ -216,7 +227,9 @@ export class Bench {
     try {
       const outcome = await this.engine.run(query);
       this.ui.showOutcome(outcome);
-      this.ui.showVerdict?.(undefined);
+      this.ui.showVerdict?.(
+        this.lastVerdict ? { ...this.lastVerdict, stale: true } : undefined,
+      );
       return outcome;
     } finally {
       this.ui.setRunning(false);
@@ -243,11 +256,13 @@ export class Bench {
       );
       this.ui.showOutcome(outcome);
       if (!loadedProblem) {
+        this.lastVerdict = undefined;
         this.ui.showVerdict?.(undefined);
         return { outcome };
       }
       const { verdict } = gradeProblem(loadedProblem, outcome);
       const shown = dirty ? { ...verdict, note: DIRTY_CHECK_NOTE } : verdict;
+      this.lastVerdict = shown;
       this.ui.showVerdict?.(shown);
       return { outcome, verdict: shown };
     } finally {

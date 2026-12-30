@@ -94,9 +94,15 @@ export class WorkerRpc {
     });
   }
 
+  /** Fail every pending and future caller with a caller-supplied reason —
+      for cancelling a running query before respawning the worker. */
+  abort(reason: string): void {
+    this.markDead(new WorkerRpcError(reason));
+  }
+
   /** Fail every pending and future caller — for engine teardown. */
   dispose(): void {
-    this.markDead(new WorkerRpcError("the engine was disposed"));
+    this.abort("the engine was disposed");
   }
 
   /** The deadline starts at dispatch, not enqueue: queue time never

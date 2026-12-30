@@ -153,15 +153,40 @@ describe("Bench run path (exploration)", () => {
     expect(bench.dirtySinceSeed).toBe(false);
   });
 
-  it("clears a verdict produced by an earlier Check", async () => {
+  it("keeps a verdict produced by an earlier Check visible as stale after a Run", async () => {
     const engine = new FakeEngine(() => okOutcome({ columns: ["title"], rows: [["The Pragmatic Programmer"]] }));
     const { ui, verdicts } = recordingUi();
     const bench = new Bench(engine, ui);
     bench.setProblem(problem);
     await bench.check("SELECT title FROM books");
-    expect(verdicts[verdicts.length - 1]).toMatchObject({ outcome: "pass" });
+    expect(verdicts[verdicts.length - 1]).toEqual({ outcome: "pass" });
 
     await bench.submit("SELECT 'another'");
+    expect(verdicts[verdicts.length - 1]).toEqual({ outcome: "pass", stale: true });
+  });
+
+  it("replaces a stale verdict with a fresh one on the next Check", async () => {
+    const engine = new FakeEngine(() => okOutcome({ columns: ["title"], rows: [["The Pragmatic Programmer"]] }));
+    const { ui, verdicts } = recordingUi();
+    const bench = new Bench(engine, ui);
+    bench.setProblem(problem);
+    await bench.check("SELECT title FROM books");
+    await bench.submit("SELECT 'another'");
+    expect(verdicts[verdicts.length - 1]).toEqual({ outcome: "pass", stale: true });
+
+    await bench.check("SELECT title FROM books");
+    expect(verdicts[verdicts.length - 1]).toEqual({ outcome: "pass" });
+  });
+
+  it("clears a stale verdict when no problem is loaded for the next Check", async () => {
+    const engine = new FakeEngine(() => okOutcome({ columns: ["title"], rows: [["The Pragmatic Programmer"]] }));
+    const { ui, verdicts } = recordingUi();
+    const bench = new Bench(engine, ui);
+    bench.setProblem(problem);
+    await bench.check("SELECT title FROM books");
+    await bench.submit("SELECT 'another'");
+    bench.setProblem(null);
+    await bench.check("SELECT title FROM books");
     expect(verdicts[verdicts.length - 1]).toBeUndefined();
   });
 });

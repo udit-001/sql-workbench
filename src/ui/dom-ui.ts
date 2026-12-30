@@ -1,6 +1,5 @@
 import type { Outcome, QueryOutcome } from "../bench-kit/engine";
-import type { BenchAction, BenchUi } from "../bench-kit/bench";
-import type { StepVerdict } from "../bench-kit/problem";
+import type { BenchAction, BenchUi, BenchVerdict } from "../bench-kit/bench";
 import { formatCount } from "../bench-kit/format";
 import { explainSqlError, type ErrorContext } from "../bench-kit/error-help";
 
@@ -13,6 +12,7 @@ import { explainSqlError, type ErrorContext } from "../bench-kit/error-help";
 export class DomUi implements BenchUi {
   private readonly runButton: HTMLButtonElement;
   private readonly checkButton: HTMLButtonElement | null;
+  private readonly stopButton: HTMLButtonElement | null;
   private readonly results: HTMLElement;
   private readonly statusbar: HTMLElement;
   /** Problem verdict surface (LEARN-236); null when the host renders
@@ -31,12 +31,14 @@ export class DomUi implements BenchUi {
     /** Live schema snapshot for did-you-mean suggestions on SQL errors. */
     private readonly errorContext?: () => ErrorContext,
     checkButton?: HTMLButtonElement,
+    stopButton?: HTMLButtonElement,
   ) {
     this.runButton = runButton;
     this.results = results;
     this.statusbar = statusbar;
     this.verdict = verdict ?? null;
     this.checkButton = checkButton ?? null;
+    this.stopButton = stopButton ?? null;
   }
 
   private syncRunButton(): void {
@@ -48,6 +50,9 @@ export class DomUi implements BenchUi {
       this.checkButton.disabled = disabled;
       this.checkButton.textContent =
         this.running && this.runningAction === "check" ? "Checking…" : "Check answer";
+    }
+    if (this.stopButton) {
+      this.stopButton.hidden = !this.running;
     }
   }
 
@@ -82,7 +87,7 @@ export class DomUi implements BenchUi {
   /** Problem verdict (LEARN-236): pass / miss with comparator detail.
       undefined clears the box (a swapped slot starts fresh). Verbatim
       SQL errors stay in the results pane — the verdict only grades. */
-  showVerdict(verdict: StepVerdict | undefined): void {
+  showVerdict(verdict: BenchVerdict | undefined): void {
     if (!this.verdict) return;
     if (verdict === undefined) {
       this.verdict.hidden = true;
@@ -90,10 +95,16 @@ export class DomUi implements BenchUi {
       return;
     }
     const box = document.createElement("div");
-    box.className = verdict.outcome === "pass" ? "verdict-box pass" : "verdict-box miss";
+    box.className = `verdict-box ${verdict.outcome === "pass" ? "pass" : "miss"}${verdict.stale ? " stale" : ""}`;
     const mark = document.createElement("span");
     mark.textContent = verdict.outcome === "pass" ? "\u2713 Passed" : "\u2717 Miss";
     box.append(mark);
+    if (verdict.stale) {
+      const label = document.createElement("span");
+      label.className = "verdict-stale";
+      label.textContent = "From your last check";
+      box.append(label);
+    }
     if (verdict.outcome === "miss" && verdict.detail) {
       const detail = document.createElement("span");
       detail.className = "verdict-detail";

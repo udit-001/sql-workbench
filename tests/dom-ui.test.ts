@@ -51,8 +51,9 @@ function setupUi() {
   const results = new FakeElement() as unknown as HTMLElement;
   const statusbar = new FakeElement() as unknown as HTMLElement;
   const verdict = new FakeElement() as unknown as HTMLElement;
-  const ui = new DomUi(runButton, results, statusbar, verdict, () => ({ tables: [], columns: [] }), checkButton);
-  return { ui, runButton, checkButton, results, statusbar, verdict };
+  const stopButton = new FakeElement() as unknown as HTMLButtonElement;
+  const ui = new DomUi(runButton, results, statusbar, verdict, () => ({ tables: [], columns: [] }), checkButton, stopButton);
+  return { ui, runButton, checkButton, stopButton, results, statusbar, verdict };
 }
 
 describe("DomUi Check answer", () => {
@@ -94,6 +95,25 @@ describe("DomUi Check answer", () => {
     ui.setBlocked(true);
     expect((runButton as unknown as FakeElement).disabled).toBe(true);
     expect((checkButton as unknown as FakeElement).disabled).toBe(true);
+  });
+
+  it("shows Stop only while a query is running", () => {
+    const { ui, stopButton } = setupUi();
+    ui.setRunning(true, "run");
+    expect((stopButton as unknown as FakeElement).hidden).toBe(false);
+
+    ui.setRunning(false);
+    expect((stopButton as unknown as FakeElement).hidden).toBe(true);
+  });
+
+  it("labels and fades a stale verdict left over from the last Check", () => {
+    const { ui, verdict } = setupUi();
+    ui.showVerdict({ outcome: "pass", stale: true });
+
+    const box = (verdict as unknown as FakeElement).children[0]!;
+    expect(box.className).toContain("stale");
+    const label = box.children.find((child) => child.className === "verdict-stale");
+    expect(label?.textContent).toBe("From your last check");
   });
 
   it("shows a check outcome in the results pane", () => {

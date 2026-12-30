@@ -96,6 +96,13 @@ export class WasmEngine implements Engine {
     this.worker.terminate();
   }
 
+  /** Stop the running query: reject pending callers and terminate the
+      worker. The database is gone, so the app's recovery respawns and
+      re-seeds it. */
+  stop(): void {
+    this.rpc.abort("the query was stopped");
+  }
+
   /**
    * Recreate the memory database from seed statements. Used at boot for
    * sample data today; LEARN-202's fixture loader and Reset build on this.

@@ -120,6 +120,20 @@ describe("SQLite worker seed replacement", () => {
     expect(reply.result.rows).toHaveLength(500);
   });
 
+  it("caps an ungraded run at 500 rows while reporting the true count", async () => {
+    const send = await startWorker();
+    const reply = await send({
+      op: "run",
+      sql: "WITH RECURSIVE n(x) AS (SELECT 0 UNION ALL SELECT x + 1 FROM n WHERE x < 599) SELECT x FROM n;",
+    });
+    expect(reply).toMatchObject({
+      ok: true,
+      result: { kind: "ok", truncated: true, rowCount: 600 },
+    });
+    expect(reply.result.rows).toHaveLength(500);
+    expect(reply.result.match).toBeUndefined();
+  });
+
   it("checks against the original seed after the learner mutates their database", async () => {
     const send = await startWorker();
     await send(seed);

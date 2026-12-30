@@ -201,6 +201,19 @@ describe("WorkerRpc", () => {
       }
     });
 
+    it("abort rejects pending callers with its reason and fires onDead once", async () => {
+      const { endpoint } = mockWorker();
+      const onDead: string[] = [];
+      const rpc = new WorkerRpc(endpoint, { onDead: (err) => onDead.push(err.message) });
+
+      const inFlight = rpc.call({ op: "run", sql: "SELECT 1" });
+      rpc.abort("the query was stopped");
+
+      await expect(inFlight).rejects.toThrow("the query was stopped");
+      await expect(rpc.call({ op: "run", sql: "SELECT 2" })).rejects.toThrow("the query was stopped");
+      expect(onDead).toEqual(["the query was stopped"]);
+    });
+
     it("dispose rejects pending callers and future calls fail fast", async () => {
       const { endpoint } = mockWorker();
       const rpc = new WorkerRpc(endpoint);

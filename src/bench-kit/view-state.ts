@@ -35,3 +35,11 @@ export function currentViewState(host: ViewHost, desktop: boolean): ViewState {
     card: host.dataset.mode === "card",
   });
 }
+
+/** The view a completed Run/Check should switch to, or null when the
+    current view already shows results. Desktop and card show results
+    beside the editor; mobile only shows them in the results view. */
+export function viewAfterCompletion(host: ViewHost, desktop: boolean): string | null {
+  if (desktop) return null;
+  return currentViewState(host, desktop).results ? null : "results";
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentViewState, selectView } from "../src/bench-kit/view-state";
+import { currentViewState, selectView, viewAfterCompletion } from "../src/bench-kit/view-state";
 
 const desktop = { desktop: true, card: false };
 const mobile = { desktop: false, card: false };
@@ -39,5 +39,19 @@ describe("view state", () => {
 
     host.dataset.mode = "card";
     expect(currentViewState(host, false).results).toBe(true);
+  });
+});
+
+describe("viewAfterCompletion", () => {
+  it("switches mobile query and schema views to results after a run", () => {
+    expect(viewAfterCompletion({ dataset: { view: "query" } }, false)).toBe("results");
+    expect(viewAfterCompletion({ dataset: { view: "schema" } }, false)).toBe("results");
+    expect(viewAfterCompletion({ dataset: { view: "results" } }, false)).toBeNull();
+    expect(viewAfterCompletion({ dataset: { view: "query", mode: "card" } }, false)).toBeNull();
+  });
+
+  it("does not switch desktop views after a run", () => {
+    expect(viewAfterCompletion({ dataset: { view: "query" } }, true)).toBeNull();
+    expect(viewAfterCompletion({ dataset: { view: "diagram" } }, true)).toBeNull();
   });
 });
