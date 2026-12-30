@@ -1,0 +1,49 @@
+# Run a query on a sample dataset
+
+The standalone bench loads a bundled sample dataset, runs SQL in the browser's real SQLite engine, explains mistakes, and restores the seed data on demand.
+
+## Sub-features
+
+- `dataset-url` boots a dataset named by `?dataset=<slug>` without journaling a reset.
+- `dataset-picker` loads a dataset from the dropdown, updates the URL, prefills the editor, and journals a reset.
+- `query-run` runs the editor SQL from the button or Ctrl/Cmd+Enter and shows the result table and status line.
+- `query-error` shows a plain-language explanation with a did-you-mean, plus the verbatim SQLite message on demand.
+- `schema-browse` lists tables with row counts and columns with types; clicking a column inserts its identifier; the table header toggles collapse.
+- `diagram` shows table cards with row counts and PK/FK marks plus a relationship drawing.
+- `data-reset` restores the seed data after mutations and journals the reset.
+- `dataset-failure` reports a malformed `?dataset=` value and a missing fixture distinctly.
+
+## How to get to it (user POV)
+
+- Open the standalone page, then choose a dataset in `Load a sample dataset` or pass `?dataset=<slug>`.
+- Type in the `SQL query` editor and choose `Run query` (or Ctrl/Cmd+Enter).
+- Choose a table or column button in the `Tables · <dataset>` sidebar; choose the `Results` / `Diagram` / `History` tabs.
+- Choose `Reset data`.
+- Choose `Load sample dataset` from the empty state.
+
+## Driving it with agent-browser
+
+Preconditions:
+
+- The skill's Launch setup and Doctor check pass; fresh agent-browser session.
+- Storage is empty (baseline).
+
+- **Open a dataset by URL.** Open `$VERIFY_URL/standalone.html?dataset=bookshop` and wait for the bench to finish booting. Run `agent-browser wait --fn '!document.querySelector("sql-workbench").shadowRoot.querySelector("#run-btn").disabled'`. The dataset chip reads `Bookshop · sample data`, the editor holds `SELECT *\nFROM authors\nLIMIT 10;`, and the statusbar reads `Ready`.
+- **Load a dataset from the picker.** Open `$VERIFY_URL/standalone.html`, wait for boot, then run `agent-browser select '#dataset-picker' "Bookshop — your first queries"`. Wait for `!document.querySelector("sql-workbench").shadowRoot.querySelector("#run-btn").disabled` and `location.search === "?dataset=bookshop"`. The URL gains `?dataset=bookshop`, the editor prefills `SELECT *\nFROM authors\nLIMIT 10;`, the statusbar reads `Loaded Bookshop`, and the History tab gains a `Reset sample data bookshop` entry.
+- **Run a query.** Fill `SELECT title, genre FROM books WHERE in_stock = 1 ORDER BY title LIMIT 3;` into the `SQL query` textbox, then choose `Run query`. Wait for the statusbar to start with `3 rows`. The `Query results` region contains columns `title`, `genre` and rows `A After the Archive` / `biography`, `A Before the Reformation` / `biography`, `A Distant Harbour` / `history`; the statusbar reads `3 rows · <ms> ms · showing all`.
+- **Read an error explanation.** On `$VERIFY_URL/standalone.html?dataset=ecommerce`, fill `SELECT regon FROM customers;` and choose `Run query`. Wait for the statusbar to read `Query failed — see the message above`. The `Query results` region shows `There's no column called “regon”` and `Did you mean “region”?` with a `Show original message` button. Choose `Show original message`. The region now shows `SQLITE_ERROR: sqlite3 result code 1: no such column: regon` and the button reads `Explain this error`.
+- **Mutate then reset.** Run `INSERT INTO customers (id, name, region, signup_date) VALUES (999, 'Temp', 'x', '2026-01-01');`. The statusbar reads `0 rows · <ms> ms · showing all · statement executed` and the results region reads `Statement executed — no rows to show.`. Run `SELECT COUNT(*) AS n FROM customers;` and observe `7`. Choose `Reset data`, wait for the statusbar to read `Sample data restored`, and rerun the count: it is `6`. The History tab shows `↺` `Reset sample data ecommerce`.
+- **Browse the schema and diagram.** On the bookshop bench, the sidebar shows `▶ authors 28` and `▶ books 64` with column buttons such as `title TEXT`. Click a table header and its column buttons collapse; click again and they return. Focus the editor and click a column button: its column name appears in the editor at the last caret position. Choose the `Diagram` tab: `document.querySelector("sql-workbench").shadowRoot.querySelector(".bench").dataset.view` is `"diagram"`, the `Database diagram` region contains an `<svg>` and text including `customers`, `6 rows`, `PK`, `FK`.
+- **Malformed dataset param.** Open `$VERIFY_URL/standalone.html?dataset=Bad%20Name` and wait for boot. The page status `#dataset-note` is visible and reads `Ignored ?dataset=Bad Name — a dataset name is lowercase with hyphens, like "bookshop". Pick one from the dropdown.` The bench boots empty: sidebar reads `Tables · Empty` and `No tables yet — run some CREATE TABLE statements.`.
+- **Missing fixture.** Open `$VERIFY_URL/standalone.html?dataset=no-such-fixture` and wait for the statusbar to read `Setup failed`. The results region reads `The dataset "no-such-fixture" didn't load — nothing was served at fixtures/no-such-fixture.json. Check that the dataset is installed there, then reload the page.`
+- **Proof.** Save a screenshot (`$PWD/$ART/run-query/<step>.png`) and ARIA snapshot (`$ART/run-query/<step>.aria.txt`) for the successful query, the error explanation (before and after `Show original message`), the diagram, and the reset.
+
+## Gotchas
+
+- Raw CSS selectors do not reach the shadow root; `textarea[aria-label="SQL query"]` finds nothing. Use snapshot refs or `find role ... --name "SQL query"`.
+- Loading a dataset from the picker journals `Reset sample data <fixture>`; booting with `?dataset=` does not. Do not assume history counts start at zero queries.
+- Statements that return no rows (INSERT, UPDATE, CREATE) still succeed, with status `0 rows · <ms> ms · showing all · statement executed` and the results text `Statement executed — no rows to show.`.
+- The boot prefill is `SELECT *\nFROM <first table>\nLIMIT 10;` in schema order: bookshop's first table is `authors`, ecommerce's is `customers`.
+- The millisecond field in the statusbar varies per run; assert on the stable parts (`3 rows`, `showing all`, `statement executed`).
+- A `?dataset=` value with uppercase, spaces, or punctuation is refused before the bench boots (empty bench plus `#dataset-note`); a well-formed slug with no fixture file boots the bench but fails dataset load (`Setup failed` in the results pane).
+- The diagram pane draws after its tab becomes visible; read it after choosing the `Diagram` tab, not while it is hidden.
