@@ -6,7 +6,7 @@
     <title>sql-workbench — a SQL practice bench as a web component</title>
     <meta
       name="description"
-      content="A zero-install SQL practice bench: a full SQLite engine, schema browser, graded practice problems, and a run journal in one script tag. Type SQL in the browser, practice against sample datasets, and export your runs."
+      content="A SQL practice bench in one script tag: real SQLite in the browser, graded problems, CSV imports, a schema diagram, and a run journal. No install, no server."
     />
     <link rel="canonical" href="https://udit-001.github.io/sql-workbench/" />
     <meta name="color-scheme" content="light dark" />
@@ -19,7 +19,7 @@
     <meta property="og:title" content="sql-workbench — a SQL practice bench as a web component" />
     <meta
       property="og:description"
-      content="A full SQLite engine, schema browser, graded practice problems, and a run journal in one script tag. Zero install, runs entirely in the browser."
+      content="Real SQLite in the browser with graded problems, CSV imports, schema and diagram views, and a run journal. One script tag, no server."
     />
     <meta property="og:url" content="https://udit-001.github.io/sql-workbench/" />
     <meta property="og:image" content="https://udit-001.github.io/sql-workbench/og-image.png" />
@@ -30,7 +30,7 @@
     <meta name="twitter:title" content="sql-workbench — a SQL practice bench as a web component" />
     <meta
       name="twitter:description"
-      content="A full SQLite engine, schema browser, graded practice problems, and a run journal in one script tag. Zero install, runs entirely in the browser."
+      content="Real SQLite in the browser with graded problems, CSV imports, schema and diagram views, and a run journal. One script tag, no server."
     />
     <meta name="twitter:image" content="https://udit-001.github.io/sql-workbench/og-image.png" />
     <link
@@ -167,6 +167,11 @@
         scroll-margin-top: 70px;
       }
       p.desc { color: var(--page-muted); max-width: 46em; margin-bottom: var(--space-3); }
+      .features {
+        margin: var(--space-3) 0 0; padding-left: 1.2em;
+        max-width: 46em; display: grid; gap: var(--space-2);
+      }
+      .features strong { color: var(--page-ink); }
       p.desc code, td code, li code {
         background: var(--page-surface); border: 1px solid var(--page-border);
         border-radius: 4px; padding: 0 4px; font-size: 0.85em;
@@ -247,24 +252,28 @@
 
       <h1>A SQL practice bench, in one script tag.</h1>
       <p class="lede">
-        sql-workbench is a <strong>web component</strong>: a full SQLite engine, a query editor,
-        a schema browser, and a run journal compiled into a single JavaScript file. Drop it into
-        any page — a lesson, a docs site, a course — and your users can practice real SQL.
-        Nothing to install, nothing leaves the browser.
+        sql-workbench is a <strong>web component</strong> that puts a full SQLite engine, a SQL
+        editor, schema and diagram views, CSV import, and graded practice problems in one
+        ~1.5 MB JavaScript file. Drop it into a lesson or docs page and learners can write real
+        SQL against bundled sample data or their own CSVs. No install, no server; everything
+        stays in the browser tab.
       </p>
       <ul class="toc">
         <li><a href="#try">Live demo</a></li>
-        <li><a href="#quick-start">Quick start</a></li>
+        <li><a href="#quick-start">Add to your page</a></li>
+        <li><a href="#features">What you get</a></li>
         <li><a href="#card">Card mode</a></li>
         <li><a href="#problems">Graded problems</a></li>
         <li><a href="#errors">Errors</a></li>
         <li><a href="#csv">CSV import</a></li>
+        <li><a href="#fixtures">Datasets</a></li>
+        <li><a href="#starter">Starter query</a></li>
         <li><a href="#empty">Empty state</a></li>
+        <li><a href="#journal">Journal</a></li>
         <li><a href="#theme">Theming</a></li>
         <li><a href="#data">Data isolation</a></li>
-        <li><a href="#starter">Starter query</a></li>
-        <li><a href="#journal">Journal</a></li>
         <li><a href="#reference">Reference</a></li>
+        <li><a href="#privacy">Privacy</a></li>
       </ul>
 
       <h2 id="try">Try it right here</h2>
@@ -275,23 +284,42 @@
       <div class="demo-frame"><sql-workbench id="hero" namespace="docs-demo" dataset="ecommerce"></sql-workbench></div>
 
       <h2 id="quick-start">Add it to your page</h2>
-      <p class="desc">One script, one element. The file is ~1.5 MB (614 KB gzipped) and makes
-        zero side requests — the SQLite engine, worker and all, is inside it.</p>
+      <p class="desc">One script, one element. The file is ~1.5 MB (614 KB gzipped) and carries
+        the SQLite engine, workers, and styles. Add a <code>dataset</code> to boot straight into
+        tables; leave it out and the bench starts empty with a Load sample dataset button.</p>
 <pre data-copy><code>&lt;script type="module"
-        src="https://cdn.jsdelivr.net/gh/udit-001/sql-workbench@v0.7/dist/sql-workbench.js"&gt;&lt;/script&gt;
+        src="https://cdn.jsdelivr.net/gh/udit-001/sql-workbench@v0.8.0/dist/sql-workbench.js"&gt;&lt;/script&gt;
 
 &lt;sql-workbench namespace="my-app" style="display:block;height:560px"&gt;&lt;/sql-workbench&gt;</code></pre>
       <p class="desc">
-        Prefer hosting it yourself? Download <code>sql-workbench.js</code> from the
+        To host it yourself, download <code>sql-workbench.js</code> from the
         <a href="https://github.com/udit-001/sql-workbench/releases">releases</a> and serve it
-        from your own origin.
+        from your own origin. For a full-page bench, use
+        <a href="standalone.html">the standalone page</a>.
       </p>
+
+      <h2 id="features">What you get</h2>
+      <ul class="features">
+        <li><strong>Run real SQL</strong> — full SQLite in WebAssembly: joins, CTEs, window functions,
+          transactions. Ctrl/Cmd+Enter runs a query, Stop cancels a long one, and mistakes get
+          plain-language explanations.</li>
+        <li><strong>Grade what learners write</strong> — declare <code>test</code> rows on an element;
+          Run stays exploratory, and Check answer grades the result, not the query text.</li>
+        <li><strong>Bring your own data</strong> — drop one or many CSV files, confirm each table,
+          then browse the schema sidebar and foreign-key diagram.</li>
+        <li><strong>Keep a practice journal</strong> — every run, import, and Check lands in the
+          History tab, exports as Markdown, and fires a <code>workbench-event</code>.</li>
+        <li><strong>Embed anywhere</strong> — one script tag, a card mode for lesson drills, and
+          theming that follows the host page.</li>
+      </ul>
 
       <h2 id="card">Card mode: a drill, not a workbench</h2>
       <p class="desc">
-        Add <code>mode="card"</code> and the bench collapses to just the editor and Run/Reset —
-        for embedding inside lesson content where the surrounding page provides the context.
-        This one below is the same component, same script:
+        Add <code>mode="card"</code> and the bench drops the topbar, schema sidebar, tabs, and
+        status bar, leaving the prompt when one is set, the editor, Run, and Reset (plus Check
+        answer when the embed has a <code>test</code>). Use it inside lesson content where the
+        surrounding page provides the context. This embed below runs the same component and
+        script:
       </p>
       <div class="demo-frame"><sql-workbench id="card-demo" namespace="docs-card" mode="card" dataset="ecommerce" sql="SELECT region, COUNT(*) AS orders&#10;FROM orders o JOIN customers c ON c.id = o.customer_id&#10;GROUP BY region;"></sql-workbench></div>
 
@@ -299,42 +327,50 @@
       <p class="desc">
         Give an embed a <code>test</code> — JSON rows — and it becomes a graded problem: the child
         text is the prompt. Run stays exploratory; <strong>Check answer</strong> (or
-        Ctrl/Cmd+Shift+Enter) grades the attempt against the original seed data. The learner is
-        judged on their <em>result</em>, not their query text — any correct query passes. Row order
-        doesn't matter unless the lesson is about ordering. This one is live — solve it:
+        Ctrl/Cmd+Shift+Enter) grades the attempt against a throwaway copy of the original seed
+        data. The learner is judged on their <em>result</em>, not their query text, so any correct
+        query passes. Row order is ignored by default; <code>setProblem()</code> can pass
+        <code>test.order: true</code> for ordering lessons. Grading compares the full result before
+        the row cap, treats NULL as distinct from empty text, and matches numbers at the precision
+        in <code>test</code>. This one is live — solve it:
       </p>
       <div class="demo-frame"><sql-workbench id="problem-demo" namespace="docs-problem" mode="card" dataset="ecommerce"
         concept="group-by" label="Orders per region"
         test='[["africa",2],["europe",4],["middle_east",1],["north_america",2],["south_asia",1]]'>Count the orders per customer region.</sql-workbench></div>
       <p class="desc">
-        Omit <code>sql</code> for a recall problem — the learner writes from memory and the same
+        Omit <code>sql</code> for a recall problem: the learner writes from memory and the same
         test grades the result. Navigation between problems stays out of the component: hosts
         swap the slot with <code>setProblem()</code> (agent-driven teaching) or render more embeds.
-        Every Check journals a <code>step</code> event — <code>title</code>, <code>concept</code>,
-        <code>outcome</code> — alongside the query event, so a host can see what was practiced, and
-        who ran it (<code>actor: "learner" | "agent"</code>).
+        Every Check journals a <code>step</code> event with <code>title</code>, <code>concept</code>,
+        <code>outcome</code>, and <code>actor</code>, paired with its <code>query</code> event
+        (<code>mode: "check"</code>, linked by <code>queryId</code>).
       </p>
 
       <h2 id="errors">Mistakes become explanations</h2>
       <p class="desc">
-        SQL errors arrive in the engine's own words — never paraphrased — with a plain-language
-        explanation layered on top, and did-you-mean suggestions when the loaded schema can offer
-        one. The verbatim message is what you learn from; the hint is what you read first.
+        SQL errors keep SQLite's own message verbatim. A plain-language explanation sits above it,
+        with did-you-mean suggestions when the loaded schema can offer one. Full mode has a toggle
+        for SQLite's original message; card mode shows the explanation when there is one. The
+        verbatim text also stays in the journal.
       </p>
       <div class="demo-frame"><sql-workbench id="error-demo" namespace="docs-error" mode="card" dataset="ecommerce" sql="SELECT regon FROM customers;"></sql-workbench></div>
 
       <h2 id="csv">Bring your own data</h2>
       <p class="desc">
-        Drag a CSV onto the bench (or use the Import button): pick a table name, confirm the
-        delimiter and header row, and query it like any other table. Imports persist per
-        <code>namespace</code> and show up in the schema panel and the diagram.
+        Drop one or many CSV files onto the bench (or use the Import CSV button). Each file opens
+        a confirm dialog with a preview, an auto-derived table name, delimiter, and header toggle;
+        parsing runs in a worker with progress, and the remaining files stay queued while one
+        imports. Imports are capped at 50 MB per file, persist per <code>namespace</code>, and
+        show up in the schema panel and diagram with a <code>yours</code> badge. Remove an imported
+        table from the schema panel: it asks for confirmation and drops the stored CSV too.
       </p>
 
       <h2 id="theme">It matches your app, not the other way round</h2>
       <p class="desc">
-        The bench follows your page's <code>html[data-theme]</code> and the OS color scheme —
-        try the ◐ button in the header: both benches above and below flip with the page.
-        For a full rebrand, override design tokens on the element; they win even against dark mode:
+        The bench follows your page's <code>html[data-theme]</code>, the OS color scheme, or a
+        <code>{ type: "theme", theme: "dark" | "light" }</code> postMessage from an embedding
+        host. Try the theme button in the header: the benches on this page flip with it. For a
+        full rebrand, override design tokens on the element; they win even against dark mode:
       </p>
 <pre data-copy><code>sql-workbench {
   --wb-bg: #24283b; --wb-surface: #1f2335; --wb-accent: #bb9af7;
@@ -352,9 +388,9 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
 
       <h2 id="data">Each instance keeps its own data</h2>
       <p class="desc">
-        Two benches on one page don't share anything. The <code>namespace</code> attribute
-        gives each one a private journal and private imported tables — one per lesson, per user
-        task, or per tab:
+        Two benches on one page don't share anything. The <code>namespace</code> attribute gives
+        each one a private journal and private imported tables, so each lesson keeps its own
+        state:
       </p>
 <pre data-copy><code>&lt;sql-workbench namespace="lesson-1"&gt;&lt;/sql-workbench&gt;
 &lt;sql-workbench namespace="lesson-2"&gt;&lt;/sql-workbench&gt;</code></pre>
@@ -362,17 +398,35 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
       <h2 id="starter">Start learners mid-thought</h2>
       <p class="desc">
         The <code>sql</code> attribute pre-fills the editor, so a lesson can pose a half-written
-        query and let the learner finish it. The card demo above uses it. You can also pass
-        <code>?sql=…</code> in the URL on a standalone page, and <code>dataset</code> loads a
-        named dataset instead of the built-in demo.
+        query and let the learner finish it. The card demo above uses it. A loaded dataset with no
+        <code>sql</code> prefills a starter query over its first table. <code>autofocus</code>
+        focuses the editor after boot and is off by default. On this page, <code>?sql=</code>,
+        <code>?mode=card</code>, and <code>?dataset=bookshop</code> configure the live demo; on
+        <a href="standalone.html">the standalone page</a>, <code>?dataset=</code> takes a bare
+        slug and shows a visible note for anything else.
       </p>
 
-      <h2 id="fixtures">Pre-built datasets with fixtures</h2>
+      <h2 id="fixtures">Datasets: bundled samples or your own</h2>
       <p class="desc">
-        A fixture is a JSON file that seeds the bench with tables and data. Create one
-        at <code>fixtures/&lt;id&gt;.json</code>, then load it with <code>dataset="&lt;id&gt;"</code>.
+        A fixture is a JSON file that seeds the bench with tables and data.
+        <code>dataset</code> takes a bare slug — <code>dataset="ecommerce"</code> fetches
+        <code>fixtures/ecommerce.json</code> relative to the app root — or a root-relative path or
+        absolute URL, such as <code>dataset="/datasets/books"</code> or
+        <code>dataset="https://example.com/books.json"</code>, fetched verbatim. The bench names
+        the dataset by the location's last segment, so the fixture's <code>id</code> must match it.
       </p>
-      <p class="desc"><strong>Schema</strong> — the built-in <code>ecommerce</code> fixture:</p>
+      <p class="desc"><strong>Bundled samples</strong> — served from
+        <code>public/fixtures/</code> and listed in the
+        <a href="standalone.html">standalone</a> dataset picker:</p>
+      <table style="margin-bottom: var(--space-3)">
+        <tr><th>Dataset</th><th>What it holds</th></tr>
+        <tr><td><code>bookshop</code></td><td>2 tables: 64 books, 28 authors. First SELECT, WHERE, ORDER BY, LIKE, IS NULL.</td></tr>
+        <tr><td><code>ecommerce</code></td><td>4 tables: customers, products, orders, order_items with foreign keys. Joins and grouping.</td></tr>
+        <tr><td><code>bike-rentals</code></td><td>3 tables: JOIN, LEFT JOIN, GROUP BY, HAVING, self-join, strftime grouping.</td></tr>
+        <tr><td><code>food-delivery</code></td><td>4 tables: strftime, CASE WHEN, subqueries, CTEs, window functions, COALESCE.</td></tr>
+        <tr><td><code>chinook</code></td><td>11 tables: a real music-store schema (artists, albums, tracks, customers, invoices), MIT licensed.</td></tr>
+      </table>
+      <p class="desc"><strong>Schema</strong> — the <code>ecommerce</code> fixture:</p>
       <table style="margin-bottom: var(--space-3)">
         <tr><th>Table</th><th>Columns</th></tr>
         <tr><td><code>customers</code></td><td><code>id</code>, <code>name</code>, <code>region</code>, <code>signup_date</code></td></tr>
@@ -395,24 +449,30 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
   }
 }</code></pre>
       <p class="desc">
-        The <code>reset.sql</code> contains the full seed script. See
+        The <code>reset.sql</code> contains the full seed script and runs on every load and Reset,
+        so keep it idempotent. See
         <a href="https://github.com/udit-001/sql-workbench/blob/main/public/fixtures/ecommerce.json">ecommerce.json</a>
         for the complete example. The <code>id</code> must match the filename stem. Keep seed SQL
         plain and readable; no base64.
       </p>
+      <p class="desc">
+        Hosts can switch datasets without a reload with <code>setDataset(ref)</code>: it fetches,
+        re-seeds, refreshes the schema, resets the editor to a starter query, and clears any loaded
+        problem. A bad ref rejects with a plain-language error and leaves the current dataset in
+        place.
+      </p>
 
       <h2 id="empty">Empty state: start from scratch</h2>
       <p class="desc">
-        Omit <code>dataset</code> and the bench starts empty — no tables, no data.
-        Users see a prompt to create a table or load a sample. Try it below:
+        Omit <code>dataset</code> and the bench starts empty: no tables, no data, and a
+        <strong>Load sample dataset</strong> button. Users can also create a table with SQL. Try it
+        below; this embed also opts into <code>autofocus</code>:
       </p>
       <div class="demo-frame"><sql-workbench id="empty-demo" namespace="docs-empty" autofocus></sql-workbench></div>
       <p class="desc">
-        Hosts can override the empty state via <code>slot="empty"</code> or react to
-        <code>state-change</code> events. <a href="standalone.html">Open standalone</a> —
-        bookmark it for quick SQL practice. Seed the bench with your own tables using a
-        <a href="https://github.com/udit-001/sql-workbench#fixtures">fixture</a> — a JSON file
-        with the CREATE/INSERT script that runs on load and reset.
+        Hosts can react to <code>state-change</code> events to know when the table count changes.
+        <a href="standalone.html">Open standalone</a> — bookmark it for quick SQL practice, or seed
+        the bench with your own tables using a fixture above.
       </p>
 <pre data-copy><code>&lt;sql-workbench namespace="my-app"&gt;&lt;/sql-workbench&gt;
 
@@ -426,11 +486,17 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
       <h2 id="journal">Watch what learners run</h2>
       <p class="desc">
         Every query, import, reset, and Check attempt is journaled. A <code>query</code> event is
-        any Run or Check; a <code>step</code> event is a Check attempt only. Get them live as DOM
-        events, read the whole journal on demand, or export it as Markdown:
+        any Run or Check (with <code>mode: "run" | "check"</code>); a <code>step</code> event is a
+        Check attempt only, linked to its <code>query</code> event by <code>queryId</code>. The
+        journal lives in IndexedDB per <code>namespace</code> (newest 2,000 events kept). Get events
+        live as DOM events, read the whole journal on demand, or export it as Markdown from the
+        History tab or the API:
       </p>
 <pre data-copy><code>bench.addEventListener("workbench-event", (e) =&gt; {
-  // e.detail: { type: "query" | "step" | "dataset-reset" | "csv-import" | "csv-import-removed", sql, ok, rows, ms, error … }
+  // e.detail:
+  //   query: { type: "query", fixture, sql, mode: "run" | "check", actor?, ok, rows, ms | error }
+  //   step:  { type: "step", fixture, queryId, title?, concept?, outcome: "pass" | "miss", actor? }
+  //   or { type: "dataset-reset" | "csv-import" | "csv-import-removed", ... }
 });
 
 const events = await bench.events();      // newest first, same shapes
@@ -440,28 +506,30 @@ const md = await bench.exportMarkdown();  // paste-ready practice log</code></pr
       <div class="cols">
         <div>
           <p class="desc"><strong>Attributes</strong> — <code>mode</code> and <code>theme</code> react live;
-            <code>namespace</code>, <code>dataset</code>, <code>sql</code> are read at connect.</p>
+            the rest are read at connect.</p>
           <table>
             <tr><th>Attribute</th><th>Effect</th></tr>
-            <tr><td><code>mode="card"</code></td><td>editor + Run/Check/Reset only</td></tr>
-            <tr><td><code>theme</code></td><td><code>light</code> / <code>dark</code> override; else follows the page</td></tr>
+            <tr><td><code>mode="card"</code></td><td>editor, Run/Reset, and Check answer when a <code>test</code> is set</td></tr>
+            <tr><td><code>theme</code></td><td><code>light</code> / <code>dark</code> override; else follows the page, OS, or theme postMessage</td></tr>
             <tr><td><code>namespace</code></td><td>private journal + imported tables</td></tr>
-            <tr><td><code>dataset</code></td><td>named dataset instead of the built-in demo</td></tr>
+            <tr><td><code>dataset</code></td><td>fixture slug, root-relative path, or absolute URL</td></tr>
             <tr><td><code>sql</code></td><td>boot-time editor prefill</td></tr>
             <tr><td><code>test</code></td><td>JSON rows — Check answer grades against the original seed data (pass/miss verdict)</td></tr>
             <tr><td><code>concept</code></td><td>free grouping tag, carried on journal events</td></tr>
             <tr><td><code>label</code></td><td>problem title for journals and history</td></tr>
+            <tr><td><code>autofocus</code></td><td>focus the editor after boot; off by default</td></tr>
           </table>
         </div>
         <div>
           <p class="desc"><strong>Methods &amp; events</strong></p>
           <table>
             <tr><th>Member</th><th>What it does</th></tr>
-            <tr><td><code>run(sql)</code></td><td>fills the editor, executes, journals a query only (never grades)</td></tr>
-            <tr><td><code>setProblem(p)</code></td><td>swap the problem slot (agent navigation)</td></tr>
+            <tr><td><code>run(sql, opts)</code></td><td>fills the editor, executes, journals a query only (never grades)</td></tr>
+            <tr><td><code>setProblem(p)</code></td><td>swap the problem slot (agent navigation); <code>null</code> returns to the plain runner</td></tr>
             <tr><td><code>runGraded(sql, opts)</code></td><td>Check answer + verdict in one call, attributed</td></tr>
             <tr><td><code>loadedProblem</code></td><td>the loaded problem, or null</td></tr>
             <tr><td><code>reset()</code></td><td>restores the dataset's seed data</td></tr>
+            <tr><td><code>setDataset(ref)</code></td><td>switch dataset without a reload; rejects leaving the current one in place</td></tr>
             <tr><td><code>events()</code></td><td>journal entries, newest first</td></tr>
             <tr><td><code>exportMarkdown()</code></td><td>journal as a Markdown practice log</td></tr>
             <tr><td><code>setTheme(t)</code></td><td><code>"light"</code> or <code>"dark"</code></td></tr>
