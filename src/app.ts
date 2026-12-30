@@ -438,9 +438,9 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   }
 
   const namespace = opts.namespace;
-  const schemaPanel = new SchemaPanel($("schema-panel"), insertIdentifier, (name) => {
-    void serializeDataChange(() => removeImportedTable(name));
-  });
+  const schemaPanel = new SchemaPanel($("schema-panel"), insertIdentifier, (name) =>
+    serializeDataChange(() => removeImportedTable(name)),
+  );
   const diagramPane = new DiagramPane($("diagram-pane"), insertIdentifier);
 
   /* --- Journal + History (LEARN-203) ---------------------------------- */

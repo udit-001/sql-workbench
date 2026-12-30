@@ -1,12 +1,16 @@
 import type { SchemaTable } from "../bench-kit/schema";
 import { formatCount } from "../bench-kit/format";
 
+type PendingFocus =
+  | { key: string; target: "col-del" | "confirm-cancel" | "tbl-toggle" }
+  | "label";
+
 export class SchemaPanel {
   private readonly collapsed = new Set<string>();
   private tables: SchemaTable[] = [];
   private datasetTitle = "";
   private confirming: string | null = null;
-  private pendingFocus: { key: string; className: string } | null = null;
+  private pendingFocus: PendingFocus | null = null;
   private documentEscapeAttached = false;
 
   private readonly onEscape = (event: Event): void => {
@@ -18,7 +22,7 @@ export class SchemaPanel {
   constructor(
     private readonly container: HTMLElement,
     private readonly onInsertColumn: (column: string) => void,
-    private readonly onRemoveTable?: (table: string) => void,
+    private readonly onRemoveTable?: (table: string) => void | Promise<void>,
   ) {
     this.container.addEventListener("keydown", this.onEscape);
   }
@@ -31,7 +35,9 @@ export class SchemaPanel {
     const label = document.createElement("div");
     label.className = "ds-label";
     label.textContent = `Tables · ${datasetTitle}`;
+    label.setAttribute("tabindex", "-1");
     this.container.append(label);
+    const focusLabel = this.pendingFocus === "label";
 
     for (const name of this.collapsed) {
       if (!tables.some((table) => table.name.toLowerCase() === name)) {
@@ -50,6 +56,7 @@ export class SchemaPanel {
       empty.className = "schema-empty";
       empty.textContent = "No tables yet — run some CREATE TABLE statements.";
       this.container.append(empty);
+      if (focusLabel) label.focus();
       this.pendingFocus = null;
       this.syncDocumentEscape();
       return;
@@ -57,7 +64,12 @@ export class SchemaPanel {
 
     for (const table of tables) {
       const key = table.name.toLowerCase();
-      const pendingFocus = this.pendingFocus?.key === key ? this.pendingFocus.className : null;
+      const pendingFocus =
+        this.pendingFocus !== null &&
+        this.pendingFocus !== "label" &&
+        this.pendingFocus.key === key
+          ? this.pendingFocus.target
+          : null;
       const block = document.createElement("div");
       block.className = this.collapsed.has(key) ? "tbl" : "tbl open";
 
@@ -88,7 +100,7 @@ export class SchemaPanel {
         remove.setAttribute("aria-label", `Remove table ${table.name}`);
         remove.addEventListener("click", () => {
           this.confirming = key;
-          this.pendingFocus = { key, className: "confirm-cancel" };
+          this.pendingFocus = { key, target: "confirm-cancel" };
           this.render(this.tables, this.datasetTitle);
         });
         header.append(toggle, remove);
@@ -97,6 +109,7 @@ export class SchemaPanel {
         toggle.append(chev, name);
         header.append(toggle);
       }
+      if (pendingFocus === "tbl-toggle") focusTarget = toggle;
 
       const count = document.createElement("span");
       count.className = "ty";
@@ -144,6 +157,7 @@ export class SchemaPanel {
       // open state would collapse.
       this.measureCols(cols);
     }
+    if (focusLabel) label.focus();
     this.pendingFocus = null;
     this.syncDocumentEscape();
   }
@@ -164,7 +178,7 @@ export class SchemaPanel {
 
     const prompt = document.createElement("span");
     prompt.className = "tbl-confirm-text";
-    prompt.textContent = `Remove ${table.name}?`;
+    prompt.textContent = `Remove ${table.name} and its saved CSV?`;
 
     const confirm = document.createElement("button");
     confirm.type = "button";
@@ -172,8 +186,11 @@ export class SchemaPanel {
     confirm.textContent = "Remove";
     confirm.addEventListener("click", () => {
       this.confirming = null;
-      this.onRemoveTable?.(table.name);
-      this.render(this.tables, this.datasetTitle);
+      const key = table.name.toLowerCase();
+      this.pendingFocus = this.focusAfterRemoval(key);
+      const result = this.onRemoveTable?.(table.name);
+      if (result !== undefined) void result.then(() => this.finishRemoval(key, false));
+      else this.finishRemoval(key, true);
     });
 
     const cancel = document.createElement("button");
@@ -186,10 +203,25 @@ export class SchemaPanel {
     return { row, cancel };
   }
 
+  private focusAfterRemoval(key: string): PendingFocus {
+    const index = this.tables.findIndex((table) => table.name.toLowerCase() === key);
+    const next = this.tables[index + 1] ?? this.tables[index - 1];
+    return next
+      ? { key: next.name.toLowerCase(), target: "tbl-toggle" }
+      : "label";
+  }
+
+  private finishRemoval(key: string, removeLocally: boolean): void {
+    const index = this.tables.findIndex((table) => table.name.toLowerCase() === key);
+    if (index === -1) return;
+    if (removeLocally) this.tables = this.tables.filter((_, i) => i !== index);
+    this.render(this.tables, this.datasetTitle);
+  }
+
   private cancelConfirm(key: string): void {
     if (this.confirming === null) return;
     this.confirming = null;
-    this.pendingFocus = { key, className: "col-del" };
+    this.pendingFocus = { key, target: "col-del" };
     this.render(this.tables, this.datasetTitle);
   }
 

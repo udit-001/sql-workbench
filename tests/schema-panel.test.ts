@@ -100,6 +100,7 @@ beforeEach(() => {
     createElement: () => new FakeElement(),
     addEventListener: () => {},
     removeEventListener: () => {},
+    activeElement: null,
   };
 });
 
@@ -148,7 +149,18 @@ function confirmRow(block: FakeElement): FakeElement | undefined {
   return block.children.find((child) => child.className === "tbl-confirm");
 }
 
-function setupPanel(onRemove?: (name: string) => void): {
+function activeElement(): FakeElement | null {
+  return (
+    (globalThis as { document?: { activeElement?: FakeElement | null } }).document
+      ?.activeElement ?? null
+  );
+}
+
+function confirmButton(block: FakeElement): FakeElement {
+  return confirmRow(block)!.children.find((child) => child.className === "confirm-remove")!;
+}
+
+function setupPanel(onRemove?: (name: string) => void | Promise<void>): {
   container: FakeElement;
   panel: SchemaPanel;
 } {
@@ -212,7 +224,7 @@ describe("SchemaPanel remove-imported-table control", () => {
 
   it("shows an inline confirm and removes only after Remove is clicked", () => {
     const removed: string[] = [];
-    const { container, panel } = setupPanel((name) => removed.push(name));
+    const { container, panel } = setupPanel((name) => { removed.push(name); });
     panel.render([table("orders", true)], "Sample");
 
     removeButton(blockNamed(container, "orders")).click();
@@ -220,23 +232,85 @@ describe("SchemaPanel remove-imported-table control", () => {
     expect(removed).toEqual([]);
     const block = blockNamed(container, "orders");
     const confirm = confirmRow(block)!;
-    expect(confirm.children[0]?.textContent).toBe("Remove orders?");
+    expect(confirm.children[0]?.textContent).toBe("Remove orders and its saved CSV?");
     const buttons = confirm.children.filter((child) => child.className.startsWith("confirm-"));
     expect(buttons.map((button) => button.textContent)).toEqual(["Remove", "Cancel"]);
     expect(block.classList.contains("open")).toBe(true);
     const cancel = buttons[1]!;
-    const active = (globalThis as { document?: { activeElement?: FakeElement | null } }).document
-      ?.activeElement;
-    expect(active).toBe(cancel);
+    expect(activeElement()).toBe(cancel);
 
     buttons[0]!.click();
     expect(removed).toEqual(["orders"]);
-    expect(confirmRow(blockNamed(container, "orders"))).toBeUndefined();
+    expect(blocks(container)).toEqual([]);
+  });
+
+  it("moves focus to the next table's toggle after confirming Remove", () => {
+    const removed: string[] = [];
+    const { container, panel } = setupPanel((name) => {
+      removed.push(name);
+    });
+    panel.render([table("orders", true), table("users"), table("items")], "Sample");
+    removeButton(blockNamed(container, "orders")).click();
+
+    confirmButton(blockNamed(container, "orders")).click();
+
+    expect(removed).toEqual(["orders"]);
+    expect(activeElement()).toBe(toggle(blockNamed(container, "users")));
+  });
+
+  it("moves focus to the previous table's toggle when the last table is removed", () => {
+    const removed: string[] = [];
+    const { container, panel } = setupPanel((name) => {
+      removed.push(name);
+    });
+    panel.render([table("orders"), table("users", true)], "Sample");
+    removeButton(blockNamed(container, "users")).click();
+
+    confirmButton(blockNamed(container, "users")).click();
+
+    expect(removed).toEqual(["users"]);
+    expect(activeElement()).toBe(toggle(blockNamed(container, "orders")));
+  });
+
+  it("moves focus to the panel label when no tables remain", () => {
+    const removed: string[] = [];
+    const { container, panel } = setupPanel((name) => {
+      removed.push(name);
+    });
+    panel.render([table("orders", true)], "Sample");
+    removeButton(blockNamed(container, "orders")).click();
+
+    confirmButton(blockNamed(container, "orders")).click();
+
+    expect(removed).toEqual(["orders"]);
+    const label = container.children.find((child) => child.className === "ds-label")!;
+    expect(label.attrs.get("tabindex")).toBe("-1");
+    expect(activeElement()).toBe(label);
+  });
+
+  it("keeps focus on the next toggle when the caller refreshes tables asynchronously", async () => {
+    let resolveRemoval: () => void = () => {};
+    const { container, panel } = setupPanel(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveRemoval = resolve;
+        }),
+    );
+    panel.render([table("orders", true), table("users")], "Sample");
+    removeButton(blockNamed(container, "orders")).click();
+    confirmButton(blockNamed(container, "orders")).click();
+
+    panel.render([table("users")], "Sample");
+    expect(activeElement()).toBe(toggle(blockNamed(container, "users")));
+
+    resolveRemoval();
+    await Promise.resolve();
+    expect(activeElement()).toBe(toggle(blockNamed(container, "users")));
   });
 
   it("cancels the inline confirm on Cancel without removing", () => {
     const removed: string[] = [];
-    const { container, panel } = setupPanel((name) => removed.push(name));
+    const { container, panel } = setupPanel((name) => { removed.push(name); });
     panel.render([table("orders", true)], "Sample");
     removeButton(blockNamed(container, "orders")).click();
 
@@ -251,7 +325,7 @@ describe("SchemaPanel remove-imported-table control", () => {
 
   it("cancels the inline confirm on Escape", () => {
     const removed: string[] = [];
-    const { container, panel } = setupPanel((name) => removed.push(name));
+    const { container, panel } = setupPanel((name) => { removed.push(name); });
     panel.render([table("orders", true)], "Sample");
     removeButton(blockNamed(container, "orders")).click();
 
