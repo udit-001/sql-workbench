@@ -1,4 +1,5 @@
 import type { Engine, Outcome, RunOptions } from "../engine";
+import { STOPPED_QUERY_REASON } from "../recovery";
 import { WorkerRpc, type WorkerEndpoint } from "./worker-rpc";
 
 /** Deadlines for the worker RPC. A runaway query (an unbounded recursive
@@ -100,7 +101,7 @@ export class WasmEngine implements Engine {
       worker. The database is gone, so the app's recovery respawns and
       re-seeds it. */
   stop(): void {
-    this.rpc.abort("the query was stopped");
+    this.rpc.abort(STOPPED_QUERY_REASON);
   }
 
   /**

@@ -95,7 +95,8 @@ export class SqlWorkbench extends HTMLElement {
     this.wrapper = null;
   }
 
-  /** Run SQL as if typed into the editor. */
+  /** Run SQL as if typed into the editor. Returns undefined only for a
+      blank query; engine failures reject with the recovered error. */
   run(sql: string, runOpts?: WorkbenchRunOptions): ReturnType<WorkbenchHandle["run"]> {
     return this.require().run(sql, runOpts);
   }

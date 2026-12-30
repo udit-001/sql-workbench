@@ -10,7 +10,7 @@
  */
 import styles from "./styles.css?inline";
 import { Bench, mutatesData, type CheckResult } from "./bench-kit/bench";
-import { gradedAttempt, runAttempt, type AttemptDeps } from "./bench-kit/attempt";
+import { gradedAttempt, resolveRunAttempt, runAttempt, type AttemptDeps } from "./bench-kit/attempt";
 import { createCoalescedQueue } from "./bench-kit/coalesced-queue";
 import { buildImportScript, importNameKey } from "./bench-kit/csv";
 import { DatasetState } from "./bench-kit/dataset-state";
@@ -22,6 +22,7 @@ import { eventsToMarkdown } from "./bench-kit/export-markdown";
 import { formatCount } from "./bench-kit/format";
 import { fetchDataset, FixtureError, type Fixture } from "./bench-kit/fixture";
 import { resetDatasetEditor, resolveBootPrefill, starterQuery } from "./bench-kit/prefill";
+import { recoveryDoneMessage, recoveryProgressMessage, type RecoveryReason } from "./bench-kit/recovery";
 import { highlightSql } from "./bench-kit/highlight";
 import type { Outcome } from "./bench-kit/engine";
 import type { StepVerdict } from "./bench-kit/problem";
@@ -73,7 +74,7 @@ export const BENCH_TEMPLATE = `
     <div class="ed-tools">
       <button class="run" part="run-button" id="run-btn">▸ Run query</button>
       <button class="check" part="check-button" id="check-btn" hidden title="Check your answer against the original data">Check answer</button>
-      <button class="ghost stop" id="stop-btn" hidden title="Stop the running query">Stop</button>
+      <button class="ghost stop" id="stop-btn" hidden title="Stop the query (resets your data changes)">Stop</button>
       <button class="ghost" part="reset-button" id="reset-btn" title="Restore the original sample data">Reset data</button>
       <span class="spacer"></span>
       <span class="kbd-hint"><kbd id="modkey">Ctrl</kbd>+<kbd>Enter</kbd> to run · <kbd id="modkey-check">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> to check</span>
@@ -201,8 +202,11 @@ export interface WorkbenchRunOptions {
 
 export interface WorkbenchHandle {
   /** Run SQL as if typed into the editor; exploration only — never grades
-      and journals only the query event. runOpts.actor attributes the run
-      in the journal. */
+      and journals only the query event. Returns undefined only for a blank
+      query. Engine failures reject with the same "engine restarted: <reason>"
+      or "engine failed: <reason>" error runGraded() uses; a learner Stop
+      rejects with "Query stopped". runOpts.actor attributes the run in the
+      journal. */
   run(sql: string, runOpts?: WorkbenchRunOptions): Promise<Outcome | undefined>;
   /** Swap the problem slot (agent-driven navigation, LEARN-236): new
       prompt, starter prefill, cleared verdict. Not journaled — like the
@@ -549,9 +553,9 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     // runs, another caller may already have recovered the engine, so the
     // current dead-flag alone would misreport a healthy engine.
     isEngineFailure: (err) => engine.dead || err instanceof WorkerRpcError,
-    recover: async (err) => {
-      console.error("[sql-workbench] engine failure", err);
-      await serializeDataChange(recoverEngine);
+    recover: async (err, reason) => {
+      if (reason !== "stop") console.error("[sql-workbench] engine failure", err);
+      await serializeDataChange(() => recoverEngine(reason));
       return !engine.dead;
     },
     onFatal: (err) => {
@@ -564,7 +568,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   async function run(sql: string, actor?: "learner" | "agent"): Promise<Outcome | undefined> {
     const attempt = await runAttempt(sql, () => bench.submit(sql), attemptDeps);
     if (attempt.status !== "blank") showResultsAfterCompletion();
-    const outcome = attempt.status === "ok" ? attempt.value : undefined;
+    const outcome = resolveRunAttempt(attempt);
     // Blank queries are a no-op; real runs land in the journal immediately.
     // Dirty tracking lives in Bench: submit() is its single writer.
     if (outcome) await attempts.run(sql.trim(), outcome, actor);
@@ -609,7 +613,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       incident itself is NOT journaled — the journal records learner
       actions, not infrastructure failures. Idempotent via `recovering`:
       several pending rejections collapse into one recovery. */
-  async function recoverEngine(): Promise<void> {
+  async function recoverEngine(reason: RecoveryReason = "crash"): Promise<void> {
     if (recovering) return;
     recovering = true;
     let blocked = false;
@@ -617,13 +621,13 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       if (!engine.dead) return; // someone else already recovered it
       ui.setBlocked(true);
       blocked = true;
-      ui.setStatus("The database engine crashed — restarting…");
+      ui.setStatus(recoveryProgressMessage(reason));
       engine.respawn();
       if (engine.isDisposed || engine.dead) throw new Error("engine could not restart");
       await dataset.reset(engine);
       await replayImports();
       await refreshSchema(dataset.current.title);
-      seedStatus("The database engine restarted — run your query again");
+      seedStatus(recoveryDoneMessage(reason));
     } catch (err) {
       console.error("[sql-workbench] engine recovery failed", err);
       ui.showBootError("The database engine failed — reload the page to restart it.");
@@ -633,13 +637,13 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     }
   }
 
-  $("run-btn").addEventListener("click", () => void run(editor.value));
+  $("run-btn").addEventListener("click", () => void run(editor.value).catch(() => {}));
   checkButton.addEventListener("click", () => {
     if (!checkButton.disabled) void checkAnswer(editor.value).catch(() => {});
   });
   stopButton.addEventListener("click", () => {
     engine.stop();
-    void serializeDataChange(recoverEngine);
+    void serializeDataChange(() => recoverEngine("stop"));
   });
   host.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
@@ -657,7 +661,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
       // concurrent submits that race the journal and the results pane.
       if (runButton.disabled) return;
       event.preventDefault();
-      void run(editor.value);
+      void run(editor.value).catch(() => {});
     }
   });
 

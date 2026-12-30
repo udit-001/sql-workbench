@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { gradedAttempt, runAttempt, type AttemptDeps } from "../src/bench-kit/attempt";
+import { gradedAttempt, resolveRunAttempt, runAttempt, type AttemptDeps } from "../src/bench-kit/attempt";
 import { handleCommand } from "../src/bench-kit/commands";
 import { WorkerRpcError } from "../src/bench-kit/wasm/worker-rpc";
 import { okOutcome } from "../src/bench-kit/fake-engine";
@@ -36,11 +36,24 @@ describe("runAttempt", () => {
       },
       d,
     );
-    expect(d.recover).toHaveBeenCalledOnce();
+    expect(d.recover).toHaveBeenCalledWith(expect.any(WorkerRpcError), "crash");
     expect(result).toEqual({
       status: "failed",
       error: new Error("engine restarted: worker crashed or failed to load"),
     });
+  });
+
+  it("reports a learner Stop as 'Query stopped' and tells recovery the reason is stop", async () => {
+    const d = deps();
+    const result = await runAttempt(
+      "SELECT 1",
+      async () => {
+        throw new WorkerRpcError("the query was stopped");
+      },
+      d,
+    );
+    expect(d.recover).toHaveBeenCalledWith(expect.any(WorkerRpcError), "stop");
+    expect(result).toEqual({ status: "failed", error: new Error("Query stopped") });
   });
 
   it("reports a failed recovery as 'engine failed: <reason>'", async () => {
@@ -71,6 +84,28 @@ describe("runAttempt", () => {
     expect(d.onFatal).toHaveBeenCalledOnce();
     expect(d.recover).not.toHaveBeenCalled();
     expect(result).toEqual({ status: "failed", error: new Error("boom") });
+  });
+});
+
+describe("resolveRunAttempt", () => {
+  it("returns undefined only for a blank query", () => {
+    expect(resolveRunAttempt({ status: "blank" })).toBeUndefined();
+  });
+
+  it("throws the recovered engine failure", () => {
+    const error = new Error("engine restarted: worker crashed or failed to load");
+    expect(() => resolveRunAttempt({ status: "failed", error })).toThrow(error);
+  });
+
+  it("returns the outcome on a successful run", () => {
+    const outcome = okOutcome({ columns: ["id"], rows: [[1]] });
+    expect(resolveRunAttempt({ status: "ok", value: outcome })).toEqual(outcome);
+  });
+
+  it("throws when a non-blank run produced no outcome", () => {
+    expect(() => resolveRunAttempt({ status: "ok", value: undefined })).toThrow(
+      "engine returned no outcome",
+    );
   });
 });
 
