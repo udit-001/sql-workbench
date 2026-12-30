@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- Verification helper for the graded-problem journal journey. Copy to the repo root,
+     open via the running dev server, and delete after the run. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>sql-workbench problem host (verification)</title>
+  </head>
+  <body>
+    <sql-workbench
+      id="problem"
+      namespace="verify-problem"
+      dataset="ecommerce"
+      label="Orders per region"
+      concept="group-by"
+      test='[["africa",2],["europe",4],["middle_east",1],["north_america",2],["south_asia",1]]'
+    >Count the orders per customer region.</sql-workbench>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

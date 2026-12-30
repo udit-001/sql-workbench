@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Verification helper for the embed-theme relay journey. Copy to the repo root,
+     open via the running dev server, and delete after the run. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>sql-workbench embed host (verification)</title>
+  </head>
+  <body>
+    <button id="theme-dark" type="button">Switch theme to dark</button>
+    <button id="theme-light" type="button">Switch theme to light</button>
+    <iframe
+      id="bench-frame"
+      title="Embedded sql-workbench"
+      src="/standalone.html?dataset=bookshop"
+      style="width: 900px; height: 600px"
+    ></iframe>
+    <script>
+      const frame = document.getElementById("bench-frame");
+      const relay = (theme) => () => frame.contentWindow.postMessage({ type: "theme", theme }, "*");
+      document.getElementById("theme-dark").addEventListener("click", relay("dark"));
+      document.getElementById("theme-light").addEventListener("click", relay("light"));
+    </script>
+  </body>
+</html>
