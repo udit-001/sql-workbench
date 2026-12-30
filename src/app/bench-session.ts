@@ -67,6 +67,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     bench,
     promptElement: $("problem-prompt"),
     checkButton,
+    checkHint: $("check-hint"),
     editor,
     showBootError: (message) => ui.showBootError(message),
     test: opts.test,

@@ -17,16 +17,18 @@ function setup(options: {
   const editor = { setValue: vi.fn() };
   const showBootError = vi.fn();
   const promptElement = fakeElement();
-  const checkButton = { hidden: true };
+  const checkButton = { hidden: false };
+  const checkHint = { hidden: false };
   const slot = createProblemSlot({
     bench: { setProblem },
     promptElement: promptElement as unknown as HTMLElement,
     checkButton: checkButton as unknown as HTMLButtonElement,
+    checkHint: checkHint as unknown as HTMLElement,
     editor,
     showBootError,
     ...options,
   });
-  return { slot, setProblem, editor, showBootError, promptElement, checkButton };
+  return { slot, setProblem, editor, showBootError, promptElement, checkButton, checkHint };
 }
 
 describe("problem slot", () => {
@@ -44,6 +46,7 @@ describe("problem slot", () => {
     expect(ctx.promptElement.textContent).toBe("Count rows");
     expect(ctx.promptElement.hidden).toBe(false);
     expect(ctx.checkButton.hidden).toBe(false);
+    expect(ctx.checkHint.hidden).toBe(false);
     expect(ctx.editor.setValue).not.toHaveBeenCalled();
     expect(ctx.slot.current()).toEqual(
       expect.objectContaining({ prompt: "Count rows", test: { rows: [["Ada", 2]] } }),
@@ -62,6 +65,7 @@ describe("problem slot", () => {
     expect(ctx.promptElement.textContent).toBe("One row");
     expect(ctx.promptElement.hidden).toBe(false);
     expect(ctx.checkButton.hidden).toBe(false);
+    expect(ctx.checkHint.hidden).toBe(false);
     expect(ctx.editor.setValue).toHaveBeenLastCalledWith("SELECT 1 AS one");
 
     ctx.slot.set(null);
@@ -69,8 +73,15 @@ describe("problem slot", () => {
     expect(ctx.promptElement.textContent).toBe("");
     expect(ctx.promptElement.hidden).toBe(true);
     expect(ctx.checkButton.hidden).toBe(true);
+    expect(ctx.checkHint.hidden).toBe(true);
     expect(ctx.editor.setValue).toHaveBeenLastCalledWith("");
     expect(ctx.slot.current()).toBeNull();
+  });
+
+  it("keeps the Check control and its shortcut hint hidden without a problem", () => {
+    const ctx = setup();
+    expect(ctx.checkButton.hidden).toBe(true);
+    expect(ctx.checkHint.hidden).toBe(true);
   });
 
   it("reports a malformed test as a boot error and keeps no problem", () => {
@@ -79,6 +90,7 @@ describe("problem slot", () => {
     expect(error).toHaveBeenCalled();
     expect(ctx.showBootError).toHaveBeenCalledWith(expect.stringContaining('"test" attribute'));
     expect(ctx.setProblem).not.toHaveBeenCalled();
+    expect(ctx.checkHint.hidden).toBe(true);
     expect(ctx.slot.current()).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ export interface ProblemSlotOptions {
   bench: Pick<Bench, "setProblem">;
   promptElement: HTMLElement;
   checkButton: HTMLButtonElement;
+  checkHint: HTMLElement;
   editor: Pick<SqlEditor, "setValue">;
   showBootError(message: string): void;
   test?: string | undefined;
@@ -38,13 +39,18 @@ export function createProblemSlot(options: ProblemSlotOptions): ProblemSlot {
     }
   }
 
+  function showCheck(visible: boolean): void {
+    options.checkButton.hidden = !visible;
+    options.checkHint.hidden = !visible;
+  }
+
   function set(next: Problem | null): void {
     problem = next;
     options.bench.setProblem(next);
     const promptEl = options.promptElement;
     promptEl.textContent = next?.prompt ?? "";
     promptEl.hidden = !next?.prompt;
-    options.checkButton.hidden = !next;
+    showCheck(next !== null);
     options.editor.setValue(next?.starter ?? "");
   }
 
@@ -52,8 +58,8 @@ export function createProblemSlot(options: ProblemSlotOptions): ProblemSlot {
     options.bench.setProblem(problem);
     options.promptElement.textContent = problem.prompt ?? "";
     options.promptElement.hidden = !problem.prompt;
-    options.checkButton.hidden = false;
   }
+  showCheck(problem !== null);
 
   return {
     current: () => problem,

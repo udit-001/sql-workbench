@@ -46,7 +46,7 @@ export const BENCH_TEMPLATE = `
       <button class="ghost stop" id="stop-btn" hidden title="Stop the query (resets your data changes)">Stop</button>
       <button class="ghost" part="reset-button" id="reset-btn" title="Restore the original sample data">Reset data</button>
       <span class="spacer"></span>
-      <span class="kbd-hint"><kbd id="modkey">Ctrl</kbd>+<kbd>Enter</kbd> to run · <kbd id="modkey-check">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> to check</span>
+      <span class="kbd-hint"><kbd id="modkey">Ctrl</kbd>+<kbd>Enter</kbd> to run<span id="check-hint" hidden> · <kbd id="modkey-check">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> to check</span></span>
     </div>
 
     <div class="problem" id="problem-prompt" hidden aria-live="polite"></div>
