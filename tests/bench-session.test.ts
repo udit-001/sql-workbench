@@ -47,7 +47,6 @@ interface MockContext {
     tableCount: number;
     context: MockFn;
     refresh: MockFn;
-    queueRefresh: MockFn;
     activateDiagram: MockFn;
   };
   imports: {
@@ -214,7 +213,6 @@ function setup(opts: MountOptions = {}) {
       tableCount: 3,
       context: vi.fn(() => ({ tables: [], columns: [] })),
       refresh: vi.fn(async () => {}),
-      queueRefresh: vi.fn(),
       activateDiagram: vi.fn(),
     },
     imports: {
@@ -250,7 +248,7 @@ describe("bench session", () => {
     await session.boot();
     expect(ctx.engine.load).toHaveBeenCalledWith([]);
     expect(ctx.imports.replay).toHaveBeenCalledOnce();
-    expect(ctx.schema.refresh).toHaveBeenCalledWith("Empty");
+    expect(ctx.schema.refresh).toHaveBeenCalledOnce();
     expect(ctx.editor.setValue).toHaveBeenCalledWith("SELECT *\nFROM Album\nLIMIT 10;");
     expect(ctx.journal.refresh).toHaveBeenCalledOnce();
     expect(ctx.ui.setBlocked).toHaveBeenNthCalledWith(1, true);
@@ -263,7 +261,7 @@ describe("bench session", () => {
     await session.boot();
     expect(ctx.engine.load).toHaveBeenCalledWith(["CREATE TABLE t(x);"]);
     expect(ctx.imports.replay).toHaveBeenCalledOnce();
-    expect(ctx.schema.refresh).toHaveBeenCalledWith("Chinook");
+    expect(ctx.schema.refresh).toHaveBeenCalledOnce();
     expect(element("dataset-chip").textContent).toBe("Chinook · sample data");
     expect(element("dataset-chip").hidden).toBe(false);
   });
@@ -317,14 +315,14 @@ describe("bench session", () => {
     expect(ctx.engine.respawn).toHaveBeenCalledOnce();
     expect(ctx.engine.load).toHaveBeenCalledWith([]);
     expect(ctx.imports.replay).toHaveBeenCalledOnce();
-    expect(ctx.schema.refresh).toHaveBeenCalledWith("Empty");
+    expect(ctx.schema.refresh).toHaveBeenCalledOnce();
     expect(ctx.ui.setStatus).toHaveBeenNthCalledWith(1, recoveryProgressMessage("stop"));
     expect(ctx.ui.setStatus).toHaveBeenLastCalledWith(recoveryDoneMessage("stop"));
     expect(ctx.ui.setBlocked).toHaveBeenNthCalledWith(1, true);
     expect(ctx.ui.setBlocked).toHaveBeenLastCalledWith(false);
   });
 
-  it("runs SQL through the engine and journal, queueing schema refresh only for mutations", async () => {
+  it("runs SQL through the engine and journal, refreshing schema only for mutations", async () => {
     const { session, ctx } = setup();
     const outcome = { kind: "ok", columns: ["one"], rows: [[1]], ms: 1 };
     ctx.engine.run.mockResolvedValueOnce(outcome);
@@ -336,10 +334,10 @@ describe("bench session", () => {
     expect(ctx.engine.run).toHaveBeenCalledWith("SELECT 1");
     expect(ctx.journal.attempts.run).toHaveBeenCalledWith("SELECT 1", outcome, "agent");
     expect(ctx.ui.setStatus).toHaveBeenCalledWith("Agent run — see the result above");
-    expect(ctx.schema.queueRefresh).not.toHaveBeenCalled();
+    expect(ctx.schema.refresh).not.toHaveBeenCalled();
 
     await session.run("CREATE TABLE t (x)");
-    expect(ctx.schema.queueRefresh).toHaveBeenCalledOnce();
+    expect(ctx.schema.refresh).toHaveBeenCalledOnce();
   });
 
   it("delegates the remaining handle surface and switches datasets", async () => {
@@ -363,7 +361,7 @@ describe("bench session", () => {
     await expect(session.setDataset("chinook")).resolves.toBe("chinook");
     expect(element("dataset-chip").textContent).toBe("Chinook · sample data");
     expect(ctx.engine.load).toHaveBeenCalledWith(["CREATE TABLE t(x);"]);
-    expect(ctx.schema.refresh).toHaveBeenCalledWith("Chinook");
+    expect(ctx.schema.refresh).toHaveBeenCalledOnce();
   });
 
   it("focuses the editor on boot only when autofocus is opted in", async () => {

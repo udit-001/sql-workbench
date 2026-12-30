@@ -101,7 +101,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
         if (engine.isDisposed || engine.dead) throw new Error("engine could not restart");
         await state.dataset.reset(engine);
         await imports.replay();
-        await schema.refresh(state.dataset.current.title);
+        await schema.refresh();
         state.setStatusWithNotice(recoveryDoneMessage(reason));
       });
     } catch (err) {
@@ -154,7 +154,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     editor,
     state,
     recordEvent: journal.recordEvent,
-    refreshSchema: (title) => schema.refresh(title),
+    refreshSchema: () => schema.refresh(),
     selectView: (view) => views.select(view),
     recoverEngine: () => recoverEngine(),
   });
@@ -201,7 +201,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
         } else {
           await engine.load([]);
           await imports.replay();
-          await schema.refresh(state.dataset.current.title);
+          await schema.refresh();
         }
 
         const tables = await loadSchema(engine);

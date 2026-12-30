@@ -38,7 +38,7 @@ function setup() {
   const runButton = fakeTarget();
   const checkButton = fakeTarget();
   const stopButton = fakeTarget();
-  const queueRefresh = vi.fn();
+  const refreshSchema = vi.fn(async () => {});
   const isModalOpen = vi.fn(() => false);
   const showResultsAfterCompletion = vi.fn();
   const recoverEngine = vi.fn(async () => {});
@@ -54,7 +54,7 @@ function setup() {
     editor: { value: "SELECT 1" } as QueryControllerOptions["editor"],
     problem: problemSlot,
     attempts: attempts as unknown as QueryControllerOptions["attempts"],
-    schema: { queueRefresh },
+    schema: { refresh: refreshSchema },
     imports: { isModalOpen },
     views: { showResultsAfterCompletion },
     recoverEngine,
@@ -72,7 +72,7 @@ function setup() {
     attempts,
     engine,
     problemSlot,
-    queueRefresh,
+    refreshSchema,
     isModalOpen,
     showResultsAfterCompletion,
     recoverEngine,
@@ -101,15 +101,15 @@ describe("query controller", () => {
     expect(ctx.showResultsAfterCompletion).toHaveBeenCalledOnce();
     expect(ctx.attempts.run).toHaveBeenCalledWith("SELECT 1", ctx.outcome, "agent");
     expect(ctx.ui.setStatus).toHaveBeenCalledWith("Agent run — see the result above");
-    expect(ctx.queueRefresh).not.toHaveBeenCalled();
+    expect(ctx.refreshSchema).not.toHaveBeenCalled();
   });
 
-  it("queues a schema refresh only for mutating SQL", async () => {
+  it("refreshes schema only for mutating SQL", async () => {
     const ctx = setup();
     await ctx.controller.run("SELECT 1");
-    expect(ctx.queueRefresh).not.toHaveBeenCalled();
+    expect(ctx.refreshSchema).not.toHaveBeenCalled();
     await ctx.controller.run("CREATE TABLE scratch (x)");
-    expect(ctx.queueRefresh).toHaveBeenCalledOnce();
+    expect(ctx.refreshSchema).toHaveBeenCalledOnce();
   });
 
   it("grades with the current problem and journals the check outcome", async () => {

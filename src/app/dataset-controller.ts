@@ -28,7 +28,7 @@ export interface DatasetControllerOptions {
     notice(): string;
   };
   schema: {
-    refresh(title: string): Promise<void>;
+    refresh(): Promise<void>;
   };
   recordEvent(event: WorkbenchEvent): Promise<void>;
   recoverEngine(): Promise<void>;
@@ -57,7 +57,7 @@ export function createDatasetController(options: DatasetControllerOptions): Data
   ): Promise<void> {
     await dataset.load(engine, { id, title, seedStatements: statements });
     await imports.replay();
-    await schema.refresh(title);
+    await schema.refresh();
     options.datasetChip.textContent = `${title} · sample data`;
     options.datasetChip.hidden = false;
     if (loadOptions?.starterQuery) {
@@ -111,7 +111,7 @@ export function createDatasetController(options: DatasetControllerOptions): Data
         try {
           await dataset.reset(engine);
           await imports.replay();
-          await schema.refresh(dataset.current.title);
+          await schema.refresh();
           bench.markSeeded();
           await options.recordEvent({
             id: crypto.randomUUID(),

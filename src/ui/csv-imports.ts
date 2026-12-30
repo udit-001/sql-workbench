@@ -44,7 +44,7 @@ export interface CsvImportsOptions {
   editor: SqlEditor;
   state: SessionState;
   recordEvent(event: WorkbenchEvent): Promise<void>;
-  refreshSchema(title: string): Promise<void>;
+  refreshSchema(): Promise<void>;
   selectView(view: string): void;
   recoverEngine(): Promise<void>;
 }
@@ -122,7 +122,7 @@ export function createCsvImports(options: CsvImportsOptions): CsvImports {
       name: selection.tableName,
       rows: selection.rows,
     });
-    await options.refreshSchema(state.dataset.current.title);
+    await options.refreshSchema();
 
     if (!editor.value.trim()) {
       editor.setValue(starterQuery(selection.tableName), { clearCaret: true });
@@ -226,7 +226,7 @@ export function createCsvImports(options: CsvImportsOptions): CsvImports {
     }
     await deleteImportedTable(existing.name, namespace);
     liveImports.delete(existing.name);
-    await options.refreshSchema(state.dataset.current.title);
+    await options.refreshSchema();
     await options.recordEvent({
       id: crypto.randomUUID(),
       type: "csv-import-removed",

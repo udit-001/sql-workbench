@@ -27,7 +27,7 @@ export interface QueryControllerOptions {
   problem: ProblemSlot;
   attempts: JournalSession["attempts"];
   schema: {
-    queueRefresh(): void;
+    refresh(): Promise<void>;
   };
   imports: {
     isModalOpen(): boolean;
@@ -80,7 +80,7 @@ export function createQueryController(options: QueryControllerOptions): QueryCon
     const outcome = resolveRunAttempt(attempt);
     if (outcome) await attempts.run(sql.trim(), outcome, actor);
     if (actor === "agent") ui.setStatus("Agent run — see the result above");
-    if (mutatesData(sql)) schema.queueRefresh();
+    if (mutatesData(sql)) void schema.refresh().catch(() => {});
     return outcome;
   }
 

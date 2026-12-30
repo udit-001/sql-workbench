@@ -100,7 +100,7 @@ describe("dataset controller", () => {
       seedStatements: ["CREATE TABLE t(x);"],
     });
     expect(ctx.imports.replay).toHaveBeenCalledOnce();
-    expect(ctx.schema.refresh).toHaveBeenCalledWith("Demo");
+    expect(ctx.schema.refresh).toHaveBeenCalledOnce();
     expect(ctx.datasetChip.textContent).toBe("Demo · sample data");
     expect(ctx.datasetChip.hidden).toBe(false);
     expect(ctx.editor.setValue).toHaveBeenCalledWith("SELECT * FROM t;");
@@ -117,7 +117,7 @@ describe("dataset controller", () => {
     await ctx.controller.reset();
     expect(ctx.engine.load).toHaveBeenLastCalledWith(["CREATE TABLE t(x);"]);
     expect(ctx.imports.replay).toHaveBeenCalledTimes(2);
-    expect(ctx.schema.refresh).toHaveBeenLastCalledWith("Demo");
+    expect(ctx.schema.refresh).toHaveBeenCalledTimes(2);
     expect(ctx.bench.markSeeded).toHaveBeenCalledOnce();
     expect(ctx.recordEvent).toHaveBeenCalledWith(
       expect.objectContaining({ type: "dataset-reset", fixture: "demo" }),

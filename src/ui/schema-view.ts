@@ -22,8 +22,7 @@ export interface SchemaViewOptions {
 export interface SchemaView {
   readonly tableCount: number;
   context(): { tables: string[]; columns: string[] };
-  refresh(datasetTitle: string): Promise<void>;
-  queueRefresh(): void;
+  refresh(): Promise<void>;
   activateDiagram(): void;
 }
 
@@ -47,14 +46,35 @@ export function createSchemaView(options: SchemaViewOptions): SchemaView {
   let schemaContext: { tables: string[]; columns: string[] } = { tables: [], columns: [] };
 
   const schemaRefreshes = createCoalescedQueue();
-  function queueRefresh(): void {
+  let pending: {
+    promise: Promise<void>;
+    resolve: () => void;
+    reject: (reason: unknown) => void;
+  } | null = null;
+
+  function refresh(): Promise<void> {
+    if (!pending) {
+      let resolve!: () => void;
+      let reject!: (reason: unknown) => void;
+      const promise = new Promise<void>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      pending = { promise, resolve, reject };
+    }
+    const request = pending;
     schemaRefreshes.push(async () => {
+      if (pending === request) pending = null;
       try {
-        await refresh(options.getDatasetTitle());
+        const title = options.getDatasetTitle();
+        await renderSchema(await loadSchema(engine), title);
+        request.resolve();
       } catch (err) {
         console.error("[sql-workbench] schema refresh failed", err);
+        request.reject(err);
       }
     });
+    return request.promise;
   }
 
   /* The diagram renders lazily: SVG text measurement returns 0 inside a
@@ -93,17 +113,12 @@ export function createSchemaView(options: SchemaViewOptions): SchemaView {
     if (options.isDiagramView()) await renderDiagramNow();
   }
 
-  async function refresh(datasetTitle: string): Promise<void> {
-    await renderSchema(await loadSchema(engine), datasetTitle);
-  }
-
   return {
     get tableCount() {
       return emptyStateTracker.tableCount;
     },
     context: () => schemaContext,
     refresh,
-    queueRefresh,
     activateDiagram(): void {
       if (!diagramState.dirty) return;
       void renderDiagramNow();

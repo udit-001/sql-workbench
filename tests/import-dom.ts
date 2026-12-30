@@ -18,6 +18,9 @@ export class FakeElement {
   readonly listeners = new Map<string, Listener[]>();
   readonly children: unknown[] = [];
   readonly attrs = new Map<string, string>();
+  readonly style = { setProperty: (_name: string, _value: string) => {} };
+  parentElement: FakeElement | null = null;
+  scrollHeight = 0;
   focusables: FakeElement[] = [];
   disabled = false;
   hidden = false;
@@ -41,10 +44,16 @@ export class FakeElement {
 
   replaceChildren(...children: unknown[]): void {
     this.children.splice(0, this.children.length, ...children);
+    for (const child of children) {
+      if (child instanceof FakeElement) child.parentElement = this;
+    }
   }
 
   append(...children: unknown[]): void {
-    this.children.push(...children);
+    for (const child of children) {
+      if (child instanceof FakeElement) child.parentElement = this;
+      this.children.push(child);
+    }
   }
 
   focus(): void {
@@ -67,8 +76,8 @@ export class FakeElement {
     return this.attrs.has(name) || (name === "disabled" && this.disabled);
   }
 
-  contains(candidate: unknown): boolean {
-    return this.children.includes(candidate) || this.focusables.includes(candidate as FakeElement);
+  contains(candidate: FakeElement): boolean {
+    return this.children.includes(candidate) || this.focusables.includes(candidate);
   }
 
   querySelectorAll(): FakeElement[] {
