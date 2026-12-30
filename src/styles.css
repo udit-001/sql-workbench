@@ -86,7 +86,7 @@ button {
 }
 /* Press feedback (improve-animations plan 001): compact buttons compress
    slightly while held and snap back on release. Full-width list rows
-   (.tbl > button, .col), tabs, and text links are excluded — rows scale
+   (.tbl-toggle, .col), tabs, and text links are excluded — rows scale
    awkwardly, tabs already signal state with their underline, and this
    fires tens of times a day so the effect must stay near-invisible. */
 button:active {
@@ -96,7 +96,7 @@ button:active {
 /* The exclusions the comment above promises — rows, columns, tabs and
    segmented controls are full-width or state-signaling; press scale on
    them reads as wobble, not feedback. */
-.tbl > button:active,
+.tbl-toggle:active,
 .col:active,
 .tab:active,
 .seg button:active {
@@ -201,9 +201,15 @@ button:active {
   border-radius: 6px;
   margin-bottom: 2px;
 }
-.tbl > button {
+.tbl-head {
   display: flex;
-  width: 100%;
+  align-items: center;
+  gap: 2px;
+}
+.tbl-toggle {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 6px;
   padding: 5px 6px;
@@ -212,7 +218,7 @@ button:active {
   border-radius: 6px;
   text-align: left;
 }
-.tbl > button:hover {
+.tbl-toggle:hover {
   background: var(--wb-surface);
 }
 /* Imported filenames can be arbitrarily long even after sanitising —
@@ -785,21 +791,22 @@ table.grid {
   border-bottom: 1px solid var(--wb-border);
   align-items: baseline;
 }
-.dot {
+.jr-status {
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: 12px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
 }
-.dot.ok {
-  background: var(--wb-ok);
+.jr-status.ok {
+  color: var(--wb-ok);
 }
-.dot.err {
-  background: var(--wb-err);
+.jr-status.err {
+  color: var(--wb-err);
 }
-.dot.reset {
-  background: transparent;
-  border: 1.5px dashed var(--wb-muted);
+.jr-status.neutral {
+  color: var(--wb-muted);
 }
 .jr-sql {
   font-family: var(--wb-mono);
@@ -836,12 +843,41 @@ table.grid {
   visibility: hidden;
   color: var(--wb-err);
   cursor: pointer;
-  margin-left: 6px;
-  padding: 0 2px;
+  flex: none;
+  padding: 2px 4px;
+  border-radius: 4px;
 }
 .tbl:hover .col-del,
+.tbl:focus-within .col-del,
 .tbl.open .col-del {
   visibility: visible;
+}
+.tbl-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 6px;
+  font-size: 0.72rem;
+  color: var(--wb-strong);
+}
+.tbl-confirm-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tbl-confirm button {
+  flex: none;
+  border: 1px solid var(--wb-border);
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-size: 0.7rem;
+}
+.tbl-confirm .confirm-remove {
+  color: var(--wb-err);
+  border-color: var(--wb-err);
+}
+.tbl-confirm .confirm-cancel {
+  color: var(--wb-muted);
 }
 
 /* import modal */
@@ -919,6 +955,9 @@ table.grid {
   border-bottom: 1px solid var(--wb-border);
   font-weight: 600;
   color: var(--wb-heading);
+}
+.modal header h2 {
+  font: inherit;
 }
 .modal .body {
   padding: 14px 16px;

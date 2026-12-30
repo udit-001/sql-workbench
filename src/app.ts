@@ -124,8 +124,8 @@ export const BENCH_TEMPLATE = `
 </div>
 
 <div class="overlay" id="import-overlay">
-  <div class="modal">
-    <header>Import CSV</header>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="import-title">
+    <header><h2 id="import-title">Import CSV</h2></header>
     <div class="body">
       <div class="filemeta" id="import-filemeta">Reading file…</div>
       <div class="preview-wrap"><table class="preview-table" id="import-preview"></table></div>
@@ -147,6 +147,7 @@ export const BENCH_TEMPLATE = `
       <div class="boot-error" id="import-error" hidden></div>
     </div>
     <footer>
+      <button class="ghost" id="import-cancel-all" hidden>Cancel all</button>
       <button class="ghost" id="import-cancel">Cancel</button>
       <button class="run" id="import-go">Import</button>
     </footer>
@@ -643,6 +644,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   });
   stopButton.addEventListener("click", () => {
     engine.stop();
+    ui.showStopped();
     void serializeDataChange(() => recoverEngine("stop"));
   });
   host.addEventListener("keydown", (event) => {
@@ -926,6 +928,7 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
     headerCheckbox: $<HTMLInputElement>("import-header"),
     importButton: $<HTMLButtonElement>("import-go"),
     cancelButton: $<HTMLButtonElement>("import-cancel"),
+    cancelAllButton: $<HTMLButtonElement>("import-cancel-all"),
     errorBox: $("import-error"),
   });
 
@@ -1060,7 +1063,6 @@ export function mount(host: HTMLElement, opts: MountOptions = {}): WorkbenchHand
   async function removeImportedTable(name: string): Promise<void> {
     const existing = findLiveImport(name);
     if (!existing) return;
-    if (!confirm(`Remove table "${existing.name}"? Its saved CSV will be deleted too.`)) return;
     const outcome = await engine.run(`DROP TABLE IF EXISTS "${existing.name}";`);
     if (outcome.kind === "error") {
       console.error("[sql-workbench] drop failed", outcome.message);

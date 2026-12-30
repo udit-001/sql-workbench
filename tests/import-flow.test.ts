@@ -88,6 +88,37 @@ describe("import flow", () => {
     expect(started).toEqual(["second.csv"]);
   });
 
+  it("drops every queued file on Cancel all while the in-flight file finishes", async () => {
+    const gate = deferred();
+    const started: string[] = [];
+    let active = false;
+    const { elements, modal, flushTimers, flow } = setupFlow((file) => {
+      started.push(file.name);
+      if (!active) {
+        active = true;
+        return gate.promise;
+      }
+      return Promise.resolve();
+    });
+
+    flow.add([csvFile("first.csv"), csvFile("second.csv"), csvFile("third.csv")]);
+    await flush();
+    expect(elements.nameInput.value).toBe("first");
+    expect(elements.cancelAllButton.hidden).toBe(false);
+
+    elements.importButton.dispatch("click");
+    expect(started).toEqual(["first.csv"]);
+
+    elements.cancelAllButton.dispatch("click");
+    expect(elements.cancelAllButton.hidden).toBe(true);
+
+    gate.resolve();
+    await flush();
+    flushTimers();
+    expect(started).toEqual(["first.csv"]);
+    expect(modal.isOpen()).toBe(false);
+  });
+
   it("opens a file dropped during the closing animation", async () => {
     const started: string[] = [];
     const { elements, modal, flushTimers, flow } = setupFlow((file) => {

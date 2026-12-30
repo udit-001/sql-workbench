@@ -2,6 +2,7 @@ import type { Outcome, QueryOutcome } from "../bench-kit/engine";
 import type { BenchAction, BenchUi, BenchVerdict } from "../bench-kit/bench";
 import { formatCount } from "../bench-kit/format";
 import { explainSqlError, type ErrorContext } from "../bench-kit/error-help";
+import { recoveryDoneMessage } from "../bench-kit/recovery";
 
 /**
  * BenchUi implementation rendering outcomes into the results pane and run
@@ -82,6 +83,17 @@ export class DomUi implements BenchUi {
         ? describeOk(outcome)
         : "Query failed — see the message above",
     );
+  }
+
+  /** After Stop, replace a previous query's table so its rows cannot be
+      mistaken for the stopped query's output. */
+  showStopped(): void {
+    if (!this.results.querySelector("table")) return;
+    const note = document.createElement("div");
+    note.className = "schema-empty";
+    note.style.padding = "14px 16px";
+    note.textContent = recoveryDoneMessage("stop");
+    this.results.replaceChildren(note);
   }
 
   /** Problem verdict (LEARN-236): pass / miss with comparator detail.

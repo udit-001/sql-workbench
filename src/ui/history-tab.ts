@@ -46,26 +46,14 @@ export class HistoryTab {
     const row = document.createElement("div");
     row.className = "jr-row";
 
-    const dot = document.createElement("span");
-    dot.className =
-      event.type === "query" ? (event.ok ? "dot ok" : "dot err")
-      : event.type === "step" ? (event.outcome === "pass" ? "dot ok" : "dot err")
-      : "dot reset";
-    dot.title =
-      event.type === "query"
-        ? event.ok
-          ? "successful run"
-          : "failed run"
-        : event.type === "step"
-          ? event.outcome === "pass"
-            ? "problem solved"
-            : "problem missed"
-          : event.type === "csv-import-removed"
-            ? "imported table removed"
-            : event.type === "csv-import"
-              ? "CSV imported"
-              : "dataset reset";
-    row.append(dot);
+    const status = statusDisplay(event);
+    const badge = document.createElement("span");
+    badge.className = `jr-status ${status.tone}`;
+    badge.textContent = status.icon;
+    badge.setAttribute("role", "img");
+    badge.setAttribute("aria-label", status.label);
+    badge.title = status.title;
+    row.append(badge);
 
     const main = document.createElement("span");
     main.className = "jr-sql";
@@ -97,6 +85,31 @@ export class HistoryTab {
 
     return row;
   }
+}
+
+function statusDisplay(event: WorkbenchEvent): {
+  tone: "ok" | "err" | "neutral";
+  icon: string;
+  label: string;
+  title: string;
+} {
+  if (event.type === "query") {
+    return event.ok
+      ? { tone: "ok", icon: "✓", label: "ok", title: "successful run" }
+      : { tone: "err", icon: "✗", label: "error", title: "failed run" };
+  }
+  if (event.type === "step") {
+    return event.outcome === "pass"
+      ? { tone: "ok", icon: "✓", label: "pass", title: "problem solved" }
+      : { tone: "err", icon: "✗", label: "miss", title: "problem missed" };
+  }
+  if (event.type === "csv-import-removed") {
+    return { tone: "neutral", icon: "−", label: "removed", title: "imported table removed" };
+  }
+  if (event.type === "csv-import") {
+    return { tone: "neutral", icon: "+", label: "imported", title: "CSV imported" };
+  }
+  return { tone: "neutral", icon: "↺", label: "reset", title: "dataset reset" };
 }
 
 function metaText(event: WorkbenchEvent): string {

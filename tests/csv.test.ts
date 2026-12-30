@@ -99,6 +99,13 @@ describe("type inference (via buildImportScript)", () => {
     expect(s).toContain("'02134'");
   });
 
+  it("keeps decimal-looking values with a leading zero as TEXT", () => {
+    const s = script("v\n01.5\n");
+    expect(s).toContain('"v" TEXT');
+    expect(s).toContain("'01.5'");
+    expect(script("v\n0.5\n")).toContain('"v" REAL');
+  });
+
   it("still infers 0 as INT", () => {
     expect(script("n\n0\n")).toContain('"n" INT');
   });

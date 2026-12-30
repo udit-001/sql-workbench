@@ -216,6 +216,7 @@ function inferType(rows: string[][], colIndex: number): "INT" | "REAL" | "TEXT" 
     const value = (row[colIndex] ?? "").trim();
     if (value === "") continue;
     if (!REAL_RE.test(value)) return "TEXT";
+    if (/^[+-]?0\d/.test(value)) return "TEXT";
     if (INT_RE.test(value)) {
       if (isLossyInteger(value)) return "TEXT";
     } else {

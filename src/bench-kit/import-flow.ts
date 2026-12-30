@@ -6,8 +6,10 @@ export interface ImportFile {
 
 export interface ImportModalPort<Selection> {
   onClosed(callback: () => void): void;
+  onCancelAll(callback: () => void): void;
   onExecute(callback: (selection: Selection) => Promise<void>): void;
   openFor(filename: string, csvText: string): Promise<void>;
+  setQueued(count: number): void;
 }
 
 export interface ImportFlowOptions<Selection> {
@@ -20,14 +22,26 @@ export interface ImportFlowOptions<Selection> {
 
 export interface ImportFlow {
   add(files: ImportFile[]): void;
+  /** Drop every queued file; the file in progress still finishes. */
+  cancelAll(): void;
 }
 
 export function createImportFlow<Selection>(options: ImportFlowOptions<Selection>): ImportFlow {
   let queue: ImportFile[] = [];
   let active = false;
 
+  function syncQueued(): void {
+    options.modal.setQueued(queue.length);
+  }
+
+  function cancelAll(): void {
+    queue = [];
+    syncQueued();
+  }
+
   async function next(): Promise<void> {
     const file = queue.shift();
+    syncQueued();
     if (!file) {
       active = false;
       return;
@@ -49,11 +63,14 @@ export function createImportFlow<Selection>(options: ImportFlowOptions<Selection
   }
 
   options.modal.onClosed(() => void next());
+  options.modal.onCancelAll(cancelAll);
 
   return {
     add(files: ImportFile[]): void {
       queue.push(...files);
+      syncQueued();
       if (!active) void next();
     },
+    cancelAll,
   };
 }

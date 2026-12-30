@@ -23,6 +23,11 @@ class FakeElement {
   disabled = false;
   title = "";
   textContent = "";
+  readonly attrs = new Map<string, string>();
+
+  setAttribute(name: string, value: string): void {
+    this.attrs.set(name, value);
+  }
 
   get className(): string {
     return this.classNameValue;
@@ -129,5 +134,25 @@ describe("HistoryTab", () => {
 
     expect(list.children[0]?.children[0]?.title).toBe("CSV imported");
     expect(list.children[1]?.children[0]?.title).toBe("dataset reset");
+  });
+
+  it("shows every status as visible text/icon plus an aria-label, not color alone", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    const { history, list } = setupHistory();
+
+    await history.refresh([
+      { id: "q1", type: "query", ts: NOW, fixture: "ecommerce", sql: "SELECT 1", mode: "run", ok: true, rows: 1, ms: 1 },
+      { id: "q2", type: "query", ts: NOW, fixture: "ecommerce", sql: "SELECT bad", mode: "run", ok: false, error: "no such column: bad" },
+      { id: "s1", type: "step", ts: NOW, fixture: "ecommerce", queryId: "q1", outcome: "pass", title: "T" },
+      { id: "s2", type: "step", ts: NOW, fixture: "ecommerce", queryId: "q2", outcome: "miss", title: "T" },
+    ]);
+
+    const statuses = list.children.map((row) => row.children[0]!);
+    expect(statuses.map((el) => el.attrs.get("aria-label"))).toEqual(["ok", "error", "pass", "miss"]);
+    expect(statuses.map((el) => el.textContent)).toEqual(["✓", "✗", "✓", "✗"]);
+    for (const el of statuses) {
+      expect(el.textContent).not.toBe("");
+      expect(el.attrs.get("role")).toBe("img");
+    }
   });
 });

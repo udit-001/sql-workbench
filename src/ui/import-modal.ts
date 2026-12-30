@@ -24,6 +24,7 @@ export class ImportModal {
   private readonly headerCheckbox: HTMLInputElement;
   private readonly importButton: HTMLButtonElement;
   private readonly cancelButton: HTMLButtonElement;
+  private readonly cancelAllButton: HTMLButtonElement;
   private readonly errorBox: HTMLElement;
 
   private csvText = "";
@@ -32,6 +33,7 @@ export class ImportModal {
   private onImport: ((selection: ImportSelection) => Promise<void>) | undefined;
   private onImported: (() => void) | undefined;
   private onClosedHook: (() => void) | undefined;
+  private onCancelAllHook: (() => void) | undefined;
   private hideTimer: number | undefined;
   private opener: HTMLElement | null = null;
 
@@ -53,6 +55,7 @@ export class ImportModal {
     headerCheckbox: HTMLInputElement;
     importButton: HTMLButtonElement;
     cancelButton: HTMLButtonElement;
+    cancelAllButton: HTMLButtonElement;
     errorBox: HTMLElement;
   }) {
     this.overlay = elements.overlay;
@@ -63,8 +66,11 @@ export class ImportModal {
     this.headerCheckbox = elements.headerCheckbox;
     this.importButton = elements.importButton;
     this.cancelButton = elements.cancelButton;
+    this.cancelAllButton = elements.cancelAllButton;
     this.errorBox = elements.errorBox;
     this.cancelButton.addEventListener("click", () => this.close());
+    this.cancelAllButton.addEventListener("click", () => this.onCancelAllHook?.());
+    this.setQueued(0);
     this.overlay.addEventListener("click", (event) => {
       if (event.target === this.overlay) this.close();
     });
@@ -132,7 +138,7 @@ export class ImportModal {
       ...this.overlay.querySelectorAll<HTMLElement>(
         "button, input, select, [tabindex]:not([tabindex='-1'])",
       ),
-    ].filter((el) => !el.hasAttribute("disabled"));
+    ].filter((el) => !el.hasAttribute("disabled") && !el.hidden);
     if (focusables.length === 0) return;
     const first = focusables[0] as HTMLElement;
     const last = focusables[focusables.length - 1] as HTMLElement;
@@ -156,6 +162,20 @@ export class ImportModal {
 
   onClosed(callback: () => void): void {
     this.onClosedHook = callback;
+  }
+
+  /** Register the queue's cancel-all action and show/hide its button. */
+  onCancelAll(callback: () => void): void {
+    this.onCancelAllHook = callback;
+  }
+
+  setQueued(count: number): void {
+    this.cancelAllButton.hidden = count === 0;
+    this.cancelAllButton.disabled = count === 0;
+    this.cancelAllButton.title =
+      count > 0
+        ? `Drop the ${count} queued file${count === 1 ? "" : "s"} — the current file still finishes`
+        : "No queued files";
   }
 
   refresh(): void {

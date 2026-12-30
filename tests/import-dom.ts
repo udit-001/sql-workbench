@@ -15,11 +15,14 @@ export class FakeElement {
   };
   readonly listeners = new Map<string, Listener[]>();
   readonly children: unknown[] = [];
+  readonly attrs = new Map<string, string>();
+  focusables: FakeElement[] = [];
   disabled = false;
   hidden = false;
   checked = true;
   value = "";
   textContent = "";
+  title = "";
   className = "";
 
   constructor(readonly root: { activeElement: FakeElement | null }) {}
@@ -50,8 +53,24 @@ export class FakeElement {
     return this.root;
   }
 
+  setAttribute(name: string, value: string): void {
+    this.attrs.set(name, value);
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null;
+  }
+
+  hasAttribute(name: string): boolean {
+    return this.attrs.has(name) || (name === "disabled" && this.disabled);
+  }
+
+  contains(candidate: unknown): boolean {
+    return this.children.includes(candidate) || this.focusables.includes(candidate as FakeElement);
+  }
+
   querySelectorAll(): FakeElement[] {
-    return [];
+    return this.focusables;
   }
 }
 
@@ -74,10 +93,19 @@ export class FakeDocument {
     this.listeners.set(type, listeners.filter((entry) => entry !== listener));
   }
 
-  dispatchKey(key: string): void {
+  dispatchKey(key: string, opts: { shiftKey?: boolean } = {}) {
+    const event = {
+      key,
+      shiftKey: opts.shiftKey ?? false,
+      defaultPrevented: false,
+      preventDefault() {
+        event.defaultPrevented = true;
+      },
+    };
     for (const listener of this.listeners.get("keydown") ?? []) {
-      listener({ key, shiftKey: false, preventDefault() {} });
+      listener(event);
     }
+    return event;
   }
 }
 
@@ -132,8 +160,17 @@ export function setupImportModal() {
     headerCheckbox: document.createElement(),
     importButton: document.createElement(),
     cancelButton: document.createElement(),
+    cancelAllButton: document.createElement(),
     errorBox: document.createElement(),
   };
+  elements.overlay.focusables = [
+    elements.nameInput,
+    elements.delimiterSelect,
+    elements.headerCheckbox,
+    elements.cancelAllButton,
+    elements.cancelButton,
+    elements.importButton,
+  ];
   const modal = new ImportModal(elements as unknown as ConstructorParameters<typeof ImportModal>[0]);
   return {
     document,

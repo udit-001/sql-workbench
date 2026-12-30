@@ -50,6 +50,31 @@ describe("ImportModal import lifecycle", () => {
     expect(modal.isOpen()).toBe(false);
   });
 
+  it("moves focus into the modal, traps Tab, and returns focus to the trigger on Escape", async () => {
+    const { document, elements, modal, flushTimers } = setupImportModal();
+    const trigger = document.createElement();
+    trigger.focus();
+
+    await modal.openFor("people.csv", CSV);
+    expect(document.activeElement).toBe(elements.nameInput);
+
+    elements.delimiterSelect.focus();
+    expect(document.dispatchKey("Tab").defaultPrevented).toBe(false);
+
+    elements.importButton.focus();
+    expect(document.dispatchKey("Tab").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(elements.nameInput);
+
+    expect(document.dispatchKey("Tab", { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(elements.importButton);
+
+    document.dispatchKey("Escape");
+    expect(elements.overlay.classList.contains("closing")).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+    flushTimers();
+    expect(modal.isOpen()).toBe(false);
+  });
+
   it("reopens the controls and shows the error in the open modal when an import fails", async () => {
     const { elements, modal, flushTimers } = setupImportModal();
     const gate = deferred();

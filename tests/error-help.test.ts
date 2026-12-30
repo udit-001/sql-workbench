@@ -86,6 +86,13 @@ describe("explainSqlError", () => {
     expect(explainSqlError("FOREIGN KEY constraint failed", SCHEMA)?.title).toMatch(/related row|referenced/i);
   });
 
+  it("explains a nested transaction as an already-open BEGIN", () => {
+    const hint = explainSqlError("cannot start a transaction within a transaction", SCHEMA);
+    expect(hint?.title).toMatch(/transaction/i);
+    expect(hint?.suggestion).toContain("BEGIN");
+    expect(hint?.suggestion).toMatch(/COMMIT|ROLLBACK/);
+  });
+
   it("explains incomplete input as an unclosed bracket/quote", () => {
     const hint = explainSqlError("incomplete input", SCHEMA);
     expect(hint?.suggestion).toMatch(/parenthes|quote/i);

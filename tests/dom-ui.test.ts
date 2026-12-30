@@ -29,6 +29,15 @@ class FakeElement {
   removeAttribute(name: string): void {
     this.attrs.delete(name);
   }
+
+  querySelector(selector: string): FakeElement | null {
+    if (selector === "table" && this.className.split(/\s+/).includes("grid")) return this;
+    for (const child of this.children) {
+      const found = child.querySelector(selector);
+      if (found) return found;
+    }
+    return null;
+  }
 }
 
 const previousDocument = (globalThis as { document?: unknown }).document;
@@ -114,6 +123,36 @@ describe("DomUi Check answer", () => {
     expect(box.className).toContain("stale");
     const label = box.children.find((child) => child.className === "verdict-stale");
     expect(label?.textContent).toBe("From your last check");
+  });
+
+  it("replaces the previous query table with the stop message", () => {
+    const { ui, results } = setupUi();
+    ui.showOutcome({
+      kind: "ok",
+      columns: ["id"],
+      rows: [[1]],
+      rowCount: 1,
+      truncated: false,
+      ms: 1,
+    });
+    const pane = results as unknown as FakeElement;
+    expect(pane.querySelector("table")).not.toBeNull();
+
+    ui.showStopped();
+
+    expect(pane.querySelector("table")).toBeNull();
+    expect(pane.children[0]?.textContent).toBe("Query stopped - data reset to the original");
+  });
+
+  it("leaves a non-table results pane untouched on stop", () => {
+    const { ui, results } = setupUi();
+    ui.showBootError("Fixture missing");
+    const pane = results as unknown as FakeElement;
+    const before = pane.children[0]!;
+
+    ui.showStopped();
+
+    expect(pane.children[0]).toBe(before);
   });
 
   it("shows a check outcome in the results pane", () => {

@@ -108,6 +108,14 @@ export function explainSqlError(
     };
   }
 
+  if (/cannot start a transaction within a transaction/.test(msg)) {
+    return {
+      title: "A transaction is already open",
+      suggestion:
+        "You already ran BEGIN — run COMMIT to save it or ROLLBACK to undo it, then start the next transaction.",
+    };
+  }
+
   if (/incomplete input/.test(msg)) {
     return {
       title: "The query ends too soon",
