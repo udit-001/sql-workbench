@@ -135,9 +135,9 @@ function applyEdit(editor: HTMLTextAreaElement, edit: IndentEdit): void {
     return;
   }
   editor.setSelectionRange(change.start, change.end);
-  const doc = editor.ownerDocument ?? (typeof document === "undefined" ? null : document);
+  const doc = editor.ownerDocument;
   let applied = false;
-  if (doc && typeof doc.execCommand === "function") {
+  if (typeof doc.execCommand === "function") {
     try {
       applied = doc.execCommand("insertText", false, change.text);
     } catch {

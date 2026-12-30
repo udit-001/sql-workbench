@@ -164,7 +164,6 @@ export class ImportModal {
     this.onClosedHook = callback;
   }
 
-  /** Register the queue's cancel-all action and show/hide its button. */
   onCancelAll(callback: () => void): void {
     this.onCancelAllHook = callback;
   }

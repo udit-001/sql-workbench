@@ -98,6 +98,8 @@ const previousDocument = (globalThis as { document?: unknown }).document;
 beforeEach(() => {
   (globalThis as { document: unknown }).document = {
     createElement: () => new FakeElement(),
+    addEventListener: () => {},
+    removeEventListener: () => {},
   };
 });
 

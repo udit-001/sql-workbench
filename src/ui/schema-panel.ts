@@ -11,7 +11,7 @@ export class SchemaPanel {
 
   private readonly onEscape = (event: Event): void => {
     if ((event as KeyboardEvent).key !== "Escape" || this.confirming === null) return;
-    event.preventDefault?.();
+    event.preventDefault();
     this.cancelConfirm(this.confirming);
   };
 
@@ -138,7 +138,7 @@ export class SchemaPanel {
 
       block.append(header, ...(confirmRow ? [confirmRow] : []), cols);
       this.container.append(block);
-      focusTarget?.focus?.();
+      focusTarget?.focus();
       // Measure only after the block is attached to the document. A
       // detached element has no layout, so scrollHeight reads 0 and the
       // open state would collapse.
@@ -149,7 +149,6 @@ export class SchemaPanel {
   }
 
   private syncDocumentEscape(): void {
-    if (typeof document === "undefined" || typeof document.addEventListener !== "function") return;
     const shouldAttach = this.confirming !== null;
     if (shouldAttach === this.documentEscapeAttached) return;
     if (shouldAttach) document.addEventListener("keydown", this.onEscape);
