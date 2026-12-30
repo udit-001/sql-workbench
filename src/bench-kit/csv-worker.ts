@@ -41,6 +41,7 @@ interface CsvEndpoint extends WorkerEndpoint {
 type EndpointFactory = () => CsvEndpoint;
 
 interface Pending {
+  kind: "analyze" | "build";
   resolve(value: unknown): void;
   reject(reason: Error): void;
   onProgress?: ((percent: number) => void) | undefined;
@@ -63,7 +64,7 @@ export class CsvWorker implements CsvWorkerPort {
     options: CsvParseOptions,
     onProgress?: (percent: number) => void,
   ): Promise<CsvAnalysis> {
-    return this.call<CsvAnalysis>({ op: "analyze", text, options }, onProgress);
+    return this.call<CsvAnalysis>("analyze", { op: "analyze", text, options }, onProgress);
   }
 
   buildScript(
@@ -74,14 +75,29 @@ export class CsvWorker implements CsvWorkerPort {
     onProgress?: (percent: number) => void,
   ): Promise<string> {
     return this.call<string>(
+      "build",
       { op: "build", tableName, text, options, replace },
       onProgress,
     );
   }
 
-  /** Abandon the in-flight read (if any) and drop the worker. */
+  /**
+   * Abandon pending analyze reads without disturbing an in-flight buildScript.
+   * When no build is pending, drop the worker so a synchronous parse stops
+   * immediately and the next call spawns a fresh one.
+   */
   cancel(): void {
-    this.reset(new CsvCancelledError("the CSV read was cancelled"));
+    const error = new CsvCancelledError("the CSV read was cancelled");
+    const hasBuild = [...this.pending.values()].some((pending) => pending.kind === "build");
+    if (!hasBuild) {
+      this.reset(error);
+      return;
+    }
+    for (const [id, pending] of [...this.pending]) {
+      if (pending.kind !== "analyze") continue;
+      this.pending.delete(id);
+      pending.reject(error);
+    }
   }
 
   dispose(): void {
@@ -107,6 +123,7 @@ export class CsvWorker implements CsvWorkerPort {
   }
 
   private call<T>(
+    kind: Pending["kind"],
     request: Record<string, unknown>,
     onProgress?: (percent: number) => void,
   ): Promise<T> {
@@ -117,6 +134,7 @@ export class CsvWorker implements CsvWorkerPort {
     const endpoint = this.ensureEndpoint();
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, {
+        kind,
         resolve: resolve as (value: unknown) => void,
         reject,
         onProgress,

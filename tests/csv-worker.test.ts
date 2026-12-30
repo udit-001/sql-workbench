@@ -74,6 +74,18 @@ describe("CsvWorker client", () => {
     await expect(next).resolves.toMatchObject({ columns: ["a"] });
   });
 
+  it("cancel only aborts a pending analyze while a buildScript resolves", async () => {
+    const fake = fakeEndpoint();
+    const worker = new CsvWorker(() => fake.endpoint);
+    const analysis = worker.analyze("a\n1", opts);
+    const script = worker.buildScript("t", "a\n1", opts, true);
+    worker.cancel();
+    await expect(analysis).rejects.toBeInstanceOf(CsvCancelledError);
+    expect(fake.terminate).not.toHaveBeenCalled();
+    fake.reply({ id: 2, kind: "result", result: "CREATE TABLE \"t\";" });
+    await expect(script).resolves.toBe("CREATE TABLE \"t\";");
+  });
+
   it("rejects after dispose", async () => {
     const fake = fakeEndpoint();
     const worker = new CsvWorker(() => fake.endpoint);
