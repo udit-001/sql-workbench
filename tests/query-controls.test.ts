@@ -1,0 +1,112 @@
+import { describe, expect, it, vi } from "vitest";
+import type { SqlEditor } from "../src/ui/sql-editor";
+import { createQueryControls } from "../src/ui/query-controls";
+import { FakeDocument, FakeElement } from "./import-dom";
+
+function setup(options: { hasProblem?: boolean; modalOpen?: boolean } = {}) {
+  const doc = new FakeDocument();
+  const host = doc.createElement();
+  const runButton = doc.createElement();
+  const checkButton = doc.createElement();
+  const stopButton = doc.createElement();
+  const run = vi.fn();
+  const check = vi.fn();
+  const stop = vi.fn();
+  const editor = { value: "SELECT 1" } as unknown as SqlEditor;
+  const controls = createQueryControls({
+    host: host as unknown as HTMLElement,
+    editor,
+    runButton: runButton as unknown as HTMLButtonElement,
+    checkButton: checkButton as unknown as HTMLButtonElement,
+    stopButton: stopButton as unknown as HTMLButtonElement,
+    isModalOpen: () => options.modalOpen ?? false,
+    hasProblem: () => options.hasProblem ?? false,
+    run,
+    check,
+    stop,
+  });
+  return { controls, host, runButton, checkButton, stopButton, run, check, stop };
+}
+
+function keydown(overrides: Partial<KeyboardEvent> = {}): KeyboardEvent {
+  return {
+    ctrlKey: true,
+    metaKey: false,
+    shiftKey: false,
+    key: "Enter",
+    preventDefault: vi.fn(),
+    ...overrides,
+  } as unknown as KeyboardEvent;
+}
+
+describe("query controls adapter", () => {
+  it("routes button clicks to run, check, and stop with the editor value", () => {
+    const ctx = setup();
+
+    ctx.runButton.click();
+    ctx.checkButton.click();
+    ctx.stopButton.click();
+
+    expect(ctx.run).toHaveBeenCalledWith("SELECT 1");
+    expect(ctx.check).toHaveBeenCalledWith("SELECT 1");
+    expect(ctx.stop).toHaveBeenCalledOnce();
+  });
+
+  it("skips the check button when disabled", () => {
+    const ctx = setup();
+    ctx.checkButton.disabled = true;
+
+    ctx.checkButton.click();
+
+    expect(ctx.check).not.toHaveBeenCalled();
+  });
+
+  it("routes Ctrl/Meta+Enter to run and Shift+Enter to check", () => {
+    const ctx = setup({ hasProblem: true });
+    const runKey = keydown();
+    const checkKey = keydown({ shiftKey: true });
+    const metaKey = keydown({ ctrlKey: false, metaKey: true });
+
+    ctx.host.dispatch("keydown", runKey);
+    ctx.host.dispatch("keydown", checkKey);
+    ctx.host.dispatch("keydown", metaKey);
+
+    expect(ctx.run).toHaveBeenCalledTimes(2);
+    expect(ctx.run).toHaveBeenCalledWith("SELECT 1");
+    expect(ctx.check).toHaveBeenCalledOnce();
+    expect(runKey.preventDefault).toHaveBeenCalledOnce();
+    expect(checkKey.preventDefault).toHaveBeenCalledOnce();
+    expect(metaKey.preventDefault).toHaveBeenCalledOnce();
+  });
+
+  it("ignores shortcuts while the import modal is open or the shortcut is unavailable", () => {
+    const modal = setup({ modalOpen: true });
+    modal.host.dispatch("keydown", keydown());
+    expect(modal.run).not.toHaveBeenCalled();
+
+    const noProblem = setup();
+    noProblem.host.dispatch("keydown", keydown({ shiftKey: true }));
+    expect(noProblem.check).not.toHaveBeenCalled();
+
+    const busy = setup();
+    busy.runButton.disabled = true;
+    const event = keydown();
+    busy.host.dispatch("keydown", event);
+    expect(busy.run).not.toHaveBeenCalled();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("removes every listener on dispose", () => {
+    const ctx = setup();
+    ctx.controls.dispose();
+
+    ctx.runButton.click();
+    ctx.checkButton.click();
+    ctx.stopButton.click();
+    ctx.host.dispatch("keydown", keydown());
+
+    expect(ctx.run).not.toHaveBeenCalled();
+    expect(ctx.check).not.toHaveBeenCalled();
+    expect(ctx.stop).not.toHaveBeenCalled();
+  });
+});

@@ -59,3 +59,5 @@ export function createAttemptRecorder(deps: AttemptRecorderDeps) {
     },
   };
 }
+
+export type AttemptRecorder = ReturnType<typeof createAttemptRecorder>;

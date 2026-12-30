@@ -1,10 +1,12 @@
+import type { Bench } from "../bench-kit/bench";
 import { parseProblem, type Problem } from "../bench-kit/problem";
+import type { SqlEditor } from "./sql-editor";
 
 export interface ProblemSlotOptions {
-  bench: { setProblem(problem: Problem | null): void };
+  bench: Pick<Bench, "setProblem">;
   promptElement: HTMLElement;
   checkButton: HTMLButtonElement;
-  editor: { setValue(value: string): void };
+  editor: Pick<SqlEditor, "setValue">;
   showBootError(message: string): void;
   test?: string | undefined;
   prompt?: string | undefined;

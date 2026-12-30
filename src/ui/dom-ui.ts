@@ -4,13 +4,19 @@ import { formatCount } from "../bench-kit/format";
 import { explainSqlError, type ErrorContext } from "../bench-kit/error-help";
 import { recoveryDoneMessage } from "../bench-kit/recovery";
 
+export interface UiFeedback {
+  setStatus(text: string): void;
+  showStopped(): void;
+  showBootError(message: string): void;
+}
+
 /**
  * BenchUi implementation rendering outcomes into the results pane and run
  * stats into the bottom statusbar. Values reach the DOM via textContent
  * only — SQL output is never parsed as HTML. NULL is rendered visibly
  * distinct from empty string (spec user story 7).
  */
-export class DomUi implements BenchUi {
+export class DomUi implements BenchUi, UiFeedback {
   private readonly runButton: HTMLButtonElement;
   private readonly checkButton: HTMLButtonElement | null;
   private readonly stopButton: HTMLButtonElement | null;

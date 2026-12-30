@@ -3,15 +3,6 @@ import { createDatasetController, type DatasetControllerOptions } from "../src/a
 import { createSessionState } from "../src/app/session-state";
 import { DEMO_DATASET } from "../src/demo-dataset";
 
-function fakeElement() {
-  return {
-    textContent: "",
-    hidden: true,
-    disabled: false,
-    addEventListener: vi.fn(),
-  };
-}
-
 function setup() {
   const statuses: string[] = [];
   const state = createSessionState({
@@ -39,16 +30,13 @@ function setup() {
   };
   const problem = { set: vi.fn(), current: vi.fn(() => null) };
   const ui = { showBootError: vi.fn() };
-  const datasetChip = fakeElement();
-  const resetButton = fakeElement();
-  const emptyLoadButton = fakeElement();
-  const events: unknown[] = [];
-  const recordEvent = vi.fn(async (event: unknown) => {
-    events.push(event);
-  });
+  const controls = {
+    showDataset: vi.fn(),
+    setResetBusy: vi.fn(),
+  };
+  const recordEvent = vi.fn(async () => {});
   const imports = {
     replay: vi.fn(async () => {}),
-    notice: vi.fn(() => ""),
   };
   const schema = { refresh: vi.fn(async () => {}) };
   const recoverEngine = vi.fn(async () => {});
@@ -59,9 +47,7 @@ function setup() {
     editor,
     problem: problem as unknown as DatasetControllerOptions["problem"],
     ui,
-    datasetChip: datasetChip as unknown as HTMLElement,
-    resetButton: resetButton as unknown as HTMLButtonElement,
-    emptyLoadButton: emptyLoadButton as unknown as HTMLButtonElement,
+    controls,
     imports,
     schema,
     recordEvent,
@@ -69,27 +55,21 @@ function setup() {
   });
   return {
     controller,
-    state,
     dataset: state.dataset,
     statuses,
     bench,
     engine,
     editor,
-    problem,
-    ui,
-    datasetChip,
-    resetButton,
-    emptyLoadButton,
+    controls,
     imports,
     schema,
     recordEvent,
     recoverEngine,
-    events,
   };
 }
 
 describe("dataset controller", () => {
-  it("loads a dataset, replays imports, refreshes schema, and updates the chip", async () => {
+  it("loads a dataset, replays imports, refreshes schema, and shows the chip", async () => {
     const ctx = setup();
     await ctx.controller.loadDataset("demo", "Demo", ["CREATE TABLE t(x);"], {
       starterQuery: "SELECT * FROM t;",
@@ -101,8 +81,7 @@ describe("dataset controller", () => {
     });
     expect(ctx.imports.replay).toHaveBeenCalledOnce();
     expect(ctx.schema.refresh).toHaveBeenCalledOnce();
-    expect(ctx.datasetChip.textContent).toBe("Demo · sample data");
-    expect(ctx.datasetChip.hidden).toBe(false);
+    expect(ctx.controls.showDataset).toHaveBeenCalledWith("Demo");
     expect(ctx.editor.setValue).toHaveBeenCalledWith("SELECT * FROM t;");
   });
 
@@ -114,6 +93,7 @@ describe("dataset controller", () => {
 
     await ctx.controller.loadDataset("demo", "Demo", ["CREATE TABLE t(x);"]);
     ctx.bench.dirty = true;
+    ctx.controls.setResetBusy.mockClear();
     await ctx.controller.reset();
     expect(ctx.engine.load).toHaveBeenLastCalledWith(["CREATE TABLE t(x);"]);
     expect(ctx.imports.replay).toHaveBeenCalledTimes(2);
@@ -123,10 +103,11 @@ describe("dataset controller", () => {
       expect.objectContaining({ type: "dataset-reset", fixture: "demo" }),
     );
     expect(ctx.statuses).toContain("Sample data restored");
-    expect(ctx.resetButton.disabled).toBe(false);
+    expect(ctx.controls.setResetBusy).toHaveBeenNthCalledWith(1, true);
+    expect(ctx.controls.setResetBusy).toHaveBeenLastCalledWith(false);
   });
 
-  it("hands engine failures during reset to recovery", async () => {
+  it("hands engine failures during reset to recovery and clears the busy state", async () => {
     const ctx = setup();
     await ctx.controller.loadDataset("demo", "Demo", ["CREATE TABLE t(x);"]);
     ctx.bench.dirty = true;
@@ -134,18 +115,14 @@ describe("dataset controller", () => {
     ctx.engine.dead = true;
     await ctx.controller.reset();
     expect(ctx.recoverEngine).toHaveBeenCalledOnce();
-    expect(ctx.resetButton.disabled).toBe(false);
+    expect(ctx.controls.setResetBusy).toHaveBeenLastCalledWith(false);
   });
 
-  it("loads the demo dataset from the empty-state button", async () => {
+  it("loads the demo dataset through loadDemo", async () => {
     const ctx = setup();
-    const click = ctx.emptyLoadButton.addEventListener.mock.calls.find(
-      ([type]) => type === "click",
-    )?.[1] as (() => void) | undefined;
-    expect(click).toBeTypeOf("function");
-    click?.();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await ctx.controller.loadDemo();
     expect(ctx.dataset.current.id).toBe("demo");
+    expect(ctx.engine.load).toHaveBeenCalledWith(DEMO_DATASET.statements);
     expect(ctx.editor.setValue).toHaveBeenCalledWith(DEMO_DATASET.sampleQuery);
     expect(ctx.statuses).toContain("Sample dataset loaded");
   });

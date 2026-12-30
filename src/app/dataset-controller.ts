@@ -9,6 +9,8 @@ import { loadSchema } from "../bench-kit/schema";
 import type { SchemaSession } from "../bench-kit/schema-session";
 import { WorkerRpcError } from "../bench-kit/wasm/worker-rpc";
 import { DEMO_DATASET } from "../demo-dataset";
+import type { DatasetControls } from "../ui/dataset-controls";
+import type { UiFeedback } from "../ui/dom-ui";
 import type { ProblemSlot } from "../ui/problem-slot";
 import type { SqlEditor } from "../ui/sql-editor";
 import type { SessionState } from "./session-state";
@@ -19,13 +21,9 @@ export interface DatasetControllerOptions {
   bench: Pick<Bench, "markSeeded" | "dirtySinceSeed">;
   editor: SqlEditor;
   problem: ProblemSlot;
-  ui: {
-    showBootError(message: string): void;
-  };
-  datasetChip: HTMLElement;
-  resetButton: HTMLButtonElement;
-  emptyLoadButton: HTMLButtonElement;
-  imports: Pick<CsvTables, "replay" | "notice">;
+  ui: Pick<UiFeedback, "showBootError">;
+  controls: Pick<DatasetControls, "showDataset" | "setResetBusy">;
+  imports: Pick<CsvTables, "replay">;
   schema: Pick<SchemaSession, "refresh">;
   recordEvent(event: WorkbenchEvent): Promise<void>;
   recoverEngine(): Promise<void>;
@@ -38,12 +36,13 @@ export interface DatasetController {
     statements: string[],
     options?: { starterQuery?: string },
   ): Promise<void>;
+  loadDemo(): Promise<void>;
   setDataset(ref: string): Promise<string>;
   reset(): Promise<void>;
 }
 
 export function createDatasetController(options: DatasetControllerOptions): DatasetController {
-  const { engine, state, bench, editor, problem, ui, imports, schema } = options;
+  const { engine, state, bench, editor, problem, ui, controls, imports, schema } = options;
   const { dataset } = state;
 
   async function loadDataset(
@@ -55,8 +54,7 @@ export function createDatasetController(options: DatasetControllerOptions): Data
     await dataset.load(engine, { id, title, seedStatements: statements });
     await imports.replay();
     await schema.refresh();
-    options.datasetChip.textContent = `${title} · sample data`;
-    options.datasetChip.hidden = false;
+    controls.showDataset(title);
     if (loadOptions?.starterQuery) {
       editor.setValue(loadOptions.starterQuery);
     }
@@ -104,7 +102,7 @@ export function createDatasetController(options: DatasetControllerOptions): Data
           state.setStatus("Data is already fresh — nothing to restore");
           return;
         }
-        options.resetButton.disabled = true;
+        controls.setResetBusy(true);
         try {
           await dataset.reset(engine);
           await imports.replay();
@@ -128,19 +126,18 @@ export function createDatasetController(options: DatasetControllerOptions): Data
       });
       if (engineFailed) await options.recoverEngine();
     } finally {
-      options.resetButton.disabled = false;
+      controls.setResetBusy(false);
     }
   }
-  options.resetButton.addEventListener("click", () => void reset());
 
-  options.emptyLoadButton.addEventListener("click", () => {
-    void state.serializeDataChange(async () => {
+  async function loadDemo(): Promise<void> {
+    await state.serializeDataChange(async () => {
       await loadDataset(DEMO_DATASET.id, DEMO_DATASET.title, DEMO_DATASET.statements, {
         starterQuery: DEMO_DATASET.sampleQuery,
       });
       state.setStatusWithNotice("Sample dataset loaded");
     });
-  });
+  }
 
-  return { loadDataset, setDataset, reset };
+  return { loadDataset, loadDemo, setDataset, reset };
 }

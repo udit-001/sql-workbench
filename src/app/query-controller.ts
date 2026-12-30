@@ -9,54 +9,33 @@ import { mutatesData } from "../bench-kit/bench";
 import type { Outcome } from "../bench-kit/engine";
 import type { RecoveryReason } from "../bench-kit/recovery";
 import type { SchemaSession } from "../bench-kit/schema-session";
-import type { JournalSession } from "../bench-kit/journal-session";
-import type { CsvImports } from "../ui/csv-imports";
+import type { AttemptRecorder } from "../bench-kit/journal-attempt";
 import type { BenchViews } from "../ui/bench-views";
+import type { UiFeedback } from "../ui/dom-ui";
 import type { ProblemSlot } from "../ui/problem-slot";
-import type { SqlEditor } from "../ui/sql-editor";
 import type { WasmEngine } from "../bench-kit/wasm/wasm-engine";
 import { WorkerRpcError } from "../bench-kit/wasm/worker-rpc";
 
 export interface QueryControllerOptions {
-  host: HTMLElement;
   engine: WasmEngine;
   bench: Bench;
-  ui: {
-    setStatus(text: string): void;
-    showStopped(): void;
-    showBootError(message: string): void;
-  };
-  editor: SqlEditor;
+  ui: UiFeedback;
   problem: ProblemSlot;
-  attempts: JournalSession["attempts"];
+  attempts: AttemptRecorder;
   schema: Pick<SchemaSession, "refresh">;
-  imports: Pick<CsvImports, "isModalOpen">;
   views: Pick<BenchViews, "showResultsAfterCompletion">;
   recoverEngine(reason: RecoveryReason): Promise<void>;
-  runButton: HTMLButtonElement;
-  checkButton: HTMLButtonElement;
-  stopButton: HTMLButtonElement;
 }
 
 export interface QueryController {
   run(sql: string, actor?: "learner" | "agent"): Promise<Outcome | undefined>;
   checkAnswer(sql: string, actor?: "learner" | "agent"): Promise<CheckResult | undefined>;
   runGraded(sql: string, actor?: "learner" | "agent"): Promise<CheckResult>;
+  stop(): void;
 }
 
 export function createQueryController(options: QueryControllerOptions): QueryController {
-  const {
-    host,
-    engine,
-    bench,
-    ui,
-    editor,
-    problem,
-    attempts,
-    schema,
-    imports,
-    recoverEngine,
-  } = options;
+  const { engine, bench, ui, problem, attempts, schema, recoverEngine } = options;
 
   const attemptDeps: AttemptDeps = {
     isEngineFailure: (err) => engine.dead || err instanceof WorkerRpcError,
@@ -106,30 +85,6 @@ export function createQueryController(options: QueryControllerOptions): QueryCon
     return recordCheck(sql, result, loadedProblem, actor);
   }
 
-  options.runButton.addEventListener("click", () => void run(editor.value).catch(() => {}));
-  options.checkButton.addEventListener("click", () => {
-    if (!options.checkButton.disabled) void checkAnswer(editor.value).catch(() => {});
-  });
-  options.stopButton.addEventListener("click", () => {
-    engine.stop();
-    ui.showStopped();
-    void recoverEngine("stop");
-  });
-  host.addEventListener("keydown", (event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-      if (imports.isModalOpen()) return;
-      if (event.shiftKey) {
-        if (!problem.current() || options.checkButton.disabled) return;
-        event.preventDefault();
-        void checkAnswer(editor.value).catch(() => {});
-        return;
-      }
-      if (options.runButton.disabled) return;
-      event.preventDefault();
-      void run(editor.value).catch(() => {});
-    }
-  });
-
   return {
     run,
     checkAnswer,
@@ -137,6 +92,11 @@ export function createQueryController(options: QueryControllerOptions): QueryCon
       const loadedProblem = problem.current();
       const result = await gradedAttempt(sql, () => bench.check(sql), attemptDeps);
       return recordCheck(sql, result, loadedProblem, actor);
+    },
+    stop() {
+      engine.stop();
+      ui.showStopped();
+      void recoverEngine("stop");
     },
   };
 }

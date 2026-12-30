@@ -123,6 +123,10 @@ function fakeElement() {
       list.push(listener);
       listeners.set(type, list);
     },
+    removeEventListener(type: string, listener: Listener): void {
+      const list = listeners.get(type) ?? [];
+      listeners.set(type, list.filter((entry) => entry !== listener));
+    },
     click(): void {
       for (const listener of listeners.get("click") ?? []) listener({ currentTarget: null });
     },
@@ -160,6 +164,7 @@ function setup(opts: MountOptions = {}) {
     dataset: {} as Record<string, string>,
     innerHTML: "",
     addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
   };
   const theme = {
     current: "light",

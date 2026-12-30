@@ -1,5 +1,5 @@
 import { eventsToMarkdown } from "./export-markdown";
-import { createAttemptRecorder } from "./journal-attempt";
+import { createAttemptRecorder, type AttemptRecorder } from "./journal-attempt";
 import type { Journal, WorkbenchEvent } from "./journal";
 
 export interface JournalHistoryView {
@@ -15,7 +15,7 @@ export interface JournalSessionOptions {
 }
 
 export interface JournalSession {
-  readonly attempts: ReturnType<typeof createAttemptRecorder>;
+  readonly attempts: AttemptRecorder;
   recordEvent(event: WorkbenchEvent): Promise<void>;
   refresh(): Promise<void>;
   refreshLabels(): void;

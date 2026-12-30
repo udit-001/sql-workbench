@@ -13,9 +13,11 @@ import type { ThemeController } from "../bench-kit/theme-controller";
 import { WasmEngine } from "../bench-kit/wasm/wasm-engine";
 import { createBenchViews } from "../ui/bench-views";
 import { createCsvImports } from "../ui/csv-imports";
+import { createDatasetControls } from "../ui/dataset-controls";
 import { DomUi } from "../ui/dom-ui";
 import { createJournalPanel } from "../ui/journal-panel";
 import { createProblemSlot } from "../ui/problem-slot";
+import { createQueryControls } from "../ui/query-controls";
 import { createSchemaView } from "../ui/schema-view";
 import { createSqlEditor } from "../ui/sql-editor";
 import type { MountOptions, WorkbenchHandle } from "./contracts";
@@ -166,22 +168,35 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
   });
 
   const query = createQueryController({
-    host,
     engine,
     bench,
     ui,
-    editor,
     problem,
     attempts: journal.attempts,
     schema,
-    imports,
     views,
     recoverEngine,
+  });
+  const queryControls = createQueryControls({
+    host,
+    editor,
     runButton,
     checkButton,
     stopButton,
+    isModalOpen: () => imports.isModalOpen(),
+    hasProblem: () => problem.current() !== null,
+    run: (sql) => void query.run(sql).catch(() => {}),
+    check: (sql) => void query.checkAnswer(sql).catch(() => {}),
+    stop: query.stop,
   });
 
+  const datasetControls = createDatasetControls({
+    datasetChip: $("dataset-chip"),
+    resetButton,
+    emptyLoadButton: $("empty-load-demo"),
+    onReset: () => void data.reset(),
+    onEmptyLoad: () => void data.loadDemo(),
+  });
   const data = createDatasetController({
     engine,
     state,
@@ -189,9 +204,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     editor,
     problem,
     ui,
-    datasetChip: $("dataset-chip"),
-    resetButton,
-    emptyLoadButton: $("empty-load-demo"),
+    controls: datasetControls,
     imports,
     schema,
     recordEvent: journal.recordEvent,
@@ -261,6 +274,8 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     },
     dispose() {
       theme.dispose();
+      queryControls.dispose();
+      datasetControls.dispose();
       views.dispose();
       imports.dispose();
       host.classList.remove("bench", "dragging");
