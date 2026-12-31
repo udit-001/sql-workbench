@@ -1,13 +1,17 @@
 import { highlightSql } from "../bench-kit/highlight";
 import { attachEditorKeys } from "./editor-keys";
 
+export type EditorChangeOrigin = "edit" | "programmatic" | "restore";
+
 export interface SqlEditor {
   readonly value: string;
+  readonly baseline: string;
   readonly modified: boolean;
   setValue(value: string, options?: { clearCaret?: boolean }): void;
+  restoreDraft(value: string): void;
   refreshHighlight(): void;
   insertIdentifier(identifier: string): void;
-  onChange(listener: () => void): () => void;
+  onChange(listener: (origin: EditorChangeOrigin) => void): () => void;
 }
 
 export function createSqlEditor(
@@ -18,14 +22,14 @@ export function createSqlEditor(
   const scope = editor.getRootNode() as Document | ShadowRoot;
   let baseline = editor.value;
   let isModified = false;
-  const changeListeners = new Set<() => void>();
+  const changeListeners = new Set<(origin: EditorChangeOrigin) => void>();
 
   function syncModified(): void {
     isModified = editor.value !== baseline;
   }
 
-  function emitChange(): void {
-    for (const listener of changeListeners) listener();
+  function emitChange(origin: EditorChangeOrigin): void {
+    for (const listener of changeListeners) listener(origin);
   }
 
   function refreshHighlight(): void {
@@ -46,7 +50,7 @@ export function createSqlEditor(
   editor.addEventListener("input", refreshHighlight);
   editor.addEventListener("input", () => {
     syncModified();
-    emitChange();
+    emitChange("edit");
   });
   editor.addEventListener("scroll", () => {
     highlightLayer.scrollTop = editor.scrollTop;
@@ -94,12 +98,15 @@ export function createSqlEditor(
     editor.setSelectionRange(newCaret, newCaret);
     refreshHighlight(); // setRangeText doesn't fire input
     syncModified();
-    emitChange();
+    emitChange("edit");
   }
 
   return {
     get value() {
       return editor.value;
+    },
+    get baseline() {
+      return baseline;
     },
     get modified() {
       return isModified;
@@ -110,7 +117,13 @@ export function createSqlEditor(
       isModified = false;
       if (options?.clearCaret) caret = null;
       refreshHighlight();
-      emitChange();
+      emitChange("programmatic");
+    },
+    restoreDraft(value) {
+      editor.value = value;
+      syncModified();
+      refreshHighlight();
+      emitChange("restore");
     },
     refreshHighlight,
     insertIdentifier,

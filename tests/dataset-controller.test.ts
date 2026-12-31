@@ -42,8 +42,10 @@ function setup() {
   };
   const editor = {
     value: "",
+    baseline: "",
     modified: false,
     setValue: vi.fn(),
+    restoreDraft: vi.fn(),
     refreshHighlight: vi.fn(),
     insertIdentifier: vi.fn(),
     onChange: vi.fn(() => vi.fn()),

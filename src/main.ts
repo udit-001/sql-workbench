@@ -19,6 +19,7 @@ import "./dataset-param";
 import { datasetParamRejected, datasetParamSlug } from "./dataset-param";
 import { EMPTY_DATASET } from "./bench-kit/dataset-state";
 import { SqlWorkbench } from "./sql-workbench";
+document.getElementById("bench-loading")?.remove();
 
 /** The bundled fixtures in teaching order, not alphabetical: a ladder from
  *  "your first query" to "real analysis", then a tier for "here is a schema
@@ -42,6 +43,7 @@ function wireDatasetPicker(): void {
     return;
   }
   const bench: SqlWorkbench = benchEl;
+  picker.replaceChildren();
 
   // A refused ?dataset= leaves the bench booted Empty while the URL claims
   // a dataset, which reads as a broken page. ./dataset-param already

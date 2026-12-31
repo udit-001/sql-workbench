@@ -30,8 +30,10 @@ interface MockContext {
   };
   editor: {
     value: string;
+    baseline: string;
     modified: boolean;
     setValue: MockFn;
+    restoreDraft: MockFn;
     refreshHighlight: MockFn;
     insertIdentifier: MockFn;
     onChange: MockFn;
@@ -214,8 +216,10 @@ function setup(opts: MountOptions = {}) {
     },
     editor: {
       value: "",
+      baseline: "",
       modified: false,
       setValue: vi.fn(),
+      restoreDraft: vi.fn(),
       refreshHighlight: vi.fn(),
       insertIdentifier: vi.fn(),
       onChange: vi.fn(() => vi.fn()),
@@ -280,6 +284,32 @@ describe("bench session", () => {
     expect(ctx.journal.refresh).toHaveBeenCalledOnce();
     expect(ctx.ui.setBlocked).toHaveBeenNthCalledWith(1, true);
     expect(ctx.ui.setBlocked).toHaveBeenLastCalledWith(false);
+  });
+
+  it("shows a loading status during boot and Ready once it finishes", async () => {
+    const gate = deferred();
+    const { session, ctx } = setup();
+    ctx.engine.load.mockImplementationOnce(() => gate.promise);
+
+    const booting = session.boot();
+    expect(ctx.ui.setStatus).toHaveBeenCalledWith("Loading SQL engine…");
+
+    gate.resolve();
+    await booting;
+    expect(ctx.ui.setStatus).toHaveBeenLastCalledWith("Ready");
+  });
+
+  it("restores a saved draft on boot and says so", async () => {
+    const { openDraftStore } = await import("../src/bench-kit/draft");
+    const store = await openDraftStore("draft-boot-test");
+    await store.save({ sql: "SELECT 42", baseline: "SELECT 1" });
+
+    const { session, ctx } = setup({ namespace: "draft-boot-test", sql: "SELECT 1" });
+    await session.boot();
+
+    expect(ctx.editor.setValue).toHaveBeenCalledWith("SELECT 1");
+    expect(ctx.editor.restoreDraft).toHaveBeenCalledWith("SELECT 42");
+    expect(ctx.ui.setStatus).toHaveBeenCalledWith("Restored your unfinished query");
   });
 
   it("boots a host dataset, seeds it, and updates the dataset chip", async () => {

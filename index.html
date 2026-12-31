@@ -323,6 +323,8 @@
           then browse the schema sidebar and foreign-key diagram.</li>
         <li><strong>Keep a practice journal</strong> — every run, import, and Check lands in the
           History tab, exports as Markdown, and fires a <code>workbench-event</code>.</li>
+        <li><strong>Remember the draft</strong> — a half-written query survives a reload and
+          comes back on top of the starter text until the exercise changes.</li>
         <li><strong>Embed anywhere</strong> — one script tag, a card mode for lesson drills, and
           theming that follows the host page.</li>
       </ul>
@@ -407,8 +409,8 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
       <h2 id="data">Each instance keeps its own data</h2>
       <p class="desc">
         Two benches on one page don't share anything. The <code>namespace</code> attribute gives
-        each one a private journal and private imported tables, so each lesson keeps its own
-        state:
+        each one a private journal, private imported tables, and its own unfinished editor draft,
+        so each lesson keeps its own state:
       </p>
 <pre data-copy><code>&lt;sql-workbench namespace="lesson-1"&gt;&lt;/sql-workbench&gt;
 &lt;sql-workbench namespace="lesson-2"&gt;&lt;/sql-workbench&gt;</code></pre>
@@ -417,8 +419,10 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
       <p class="desc">
         The <code>sql</code> attribute pre-fills the editor, so a lesson can pose a half-written
         query and let the learner finish it. The card demo above uses it. A loaded dataset with no
-        <code>sql</code> prefills a starter query over its first table. <code>autofocus</code>
-        focuses the editor after boot and is off by default. On this page, <code>?sql=</code>,
+        <code>sql</code> prefills a starter query over its first table. A learner's edits are
+        remembered across reloads and restored on top of the starter text; the draft is tied to
+        the starter it was edited from, so a different starter, problem, or dataset starts clean.
+        <code>autofocus</code> focuses the editor after boot and is off by default. On this page, <code>?sql=</code>,
         <code>?mode=card</code>, and <code>?dataset=bookshop</code> configure the live demo; on
         <a href="standalone.html">the standalone page</a>, <code>?dataset=</code> takes a bare
         slug and shows a visible note for anything else.
@@ -536,7 +540,7 @@ const md = await bench.exportMarkdown();  // paste-ready practice log</code></pr
             <tr><th>Attribute</th><th>Effect</th></tr>
             <tr><td><code>mode="card"</code></td><td>editor, Run/Reset, and Check answer when a <code>test</code> is set</td></tr>
             <tr><td><code>theme</code></td><td><code>light</code> / <code>dark</code> override; else follows the page, OS, or theme postMessage</td></tr>
-            <tr><td><code>namespace</code></td><td>private journal + imported tables</td></tr>
+            <tr><td><code>namespace</code></td><td>private journal + imported tables + editor draft</td></tr>
             <tr><td><code>dataset</code></td><td>fixture slug, root-relative path, or absolute URL</td></tr>
             <tr><td><code>sql</code></td><td>boot-time editor prefill</td></tr>
             <tr><td><code>test</code></td><td>JSON rows — Check answer grades against the original seed data (pass/miss verdict)</td></tr>
@@ -568,9 +572,9 @@ const md = await bench.exportMarkdown();  // paste-ready practice log</code></pr
 
       <h2 id="privacy">Where the data lives</h2>
       <p class="desc">
-        Everything runs in the learner's browser: SQLite in memory inside the tab, the journal
-        and the current dataset's imported CSVs in IndexedDB under your <code>namespace</code>. No
-        server, no telemetry.
+        Everything runs in the learner's browser: SQLite in memory inside the tab, the journal,
+        the unfinished editor draft, and the current dataset's imported CSVs in IndexedDB under
+        your <code>namespace</code>. No server, no telemetry.
       </p>
 
       <footer class="page">

@@ -174,6 +174,33 @@ describe("SQL editor surface", () => {
     expect(changes).toHaveBeenCalledTimes(3);
   });
 
+  it("reports whether a change came from an edit, a programmatic set, or a draft restore", () => {
+    const { editor, surface } = setup("SELECT 1");
+    const origins: string[] = [];
+    surface.onChange((origin) => origins.push(origin));
+
+    editor.value = "SELECT 2";
+    editor.dispatch("input");
+    surface.setValue("SELECT 3");
+    surface.restoreDraft("SELECT 4");
+
+    expect(origins).toEqual(["edit", "programmatic", "restore"]);
+    expect(surface.baseline).toBe("SELECT 3");
+  });
+
+  it("restores a draft against the current baseline without replacing it", () => {
+    const { surface } = setup();
+    surface.setValue("SELECT 1");
+
+    surface.restoreDraft("SELECT 2");
+    expect(surface.value).toBe("SELECT 2");
+    expect(surface.baseline).toBe("SELECT 1");
+    expect(surface.modified).toBe(true);
+
+    surface.restoreDraft("SELECT 1");
+    expect(surface.modified).toBe(false);
+  });
+
   it("marks the editor modified after inserting an identifier", () => {
     const { editor, surface } = setup("SELECTFROM");
     editor.root.activeElement = editor;

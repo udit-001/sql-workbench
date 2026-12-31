@@ -2,6 +2,7 @@ import { Bench } from "../bench-kit/bench";
 import { createCsvTables } from "../bench-kit/csv-tables";
 import { CsvWorker } from "../bench-kit/csv-worker";
 import { EMPTY_DATASET } from "../bench-kit/dataset-state";
+import { openDraftStore } from "../bench-kit/draft";
 import { FixtureError, fetchDataset } from "../bench-kit/fixture";
 import { resolveBootPrefill } from "../bench-kit/prefill";
 import {
@@ -25,6 +26,7 @@ import { createSchemaView } from "../ui/schema-view";
 import { createSqlEditor } from "../ui/sql-editor";
 import type { MountOptions, WorkbenchHandle } from "./contracts";
 import { createDatasetController } from "./dataset-controller";
+import { createDraftController } from "./draft-controller";
 import { createQueryController } from "./query-controller";
 import { createSessionState } from "./session-state";
 
@@ -89,6 +91,10 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
   const state = createSessionState({
     setStatus: (message) => ui.setStatus(message),
     notice: () => imports.notice(),
+  });
+  const drafts = createDraftController({
+    editor,
+    store: openDraftStore(opts.namespace),
   });
   const journal = createJournalPanel({
     namespace: opts.namespace,
@@ -246,6 +252,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
   });
 
   async function boot(): Promise<void> {
+    ui.setStatus("Loading SQL engine…");
     await state.serializeDataChange(async () => {
       try {
         if (opts.dataset) {
@@ -258,8 +265,10 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
         }
 
         const tables = await loadSchema(engine);
-        editor.setValue(resolveBootPrefill(opts.sql, tables[0]?.name));
-        if (imports.notice()) ui.setStatus(imports.notice());
+        const restored = await drafts.present(resolveBootPrefill(opts.sql, tables[0]?.name));
+        if (restored) state.setStatusWithNotice("Restored your unfinished query");
+        else if (imports.notice()) ui.setStatus(imports.notice());
+        else ui.setStatus("Ready");
 
         await journal.refresh();
         if (opts.autofocus && document.activeElement === document.body) {
@@ -309,6 +318,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     },
     dispose() {
       theme.dispose();
+      drafts.dispose();
       disposeEditorChange();
       queryControls.dispose();
       datasetControls.dispose();

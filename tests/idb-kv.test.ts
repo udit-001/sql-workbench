@@ -85,6 +85,7 @@ describe("IndexedDB naming", () => {
 
     const { openJournal } = await import("../src/bench-kit/journal-idb");
     const { saveImportedTables } = await import("../src/bench-kit/csv-store");
+    const { openDraftStore } = await import("../src/bench-kit/draft");
 
     const journal = await openJournal("lesson-3");
     await journal.append({
@@ -114,9 +115,13 @@ describe("IndexedDB naming", () => {
       "lesson-3",
     );
 
+    const drafts = await openDraftStore("lesson-3");
+    await drafts.save({ sql: "SELECT 2", baseline: "SELECT 1" });
+
     expect(fake.opened).toContain("sqlwb:lesson-3");
     expect(fake.storedKeys).toContain("sqlwb:journal-events");
     expect(fake.storedKeys).toContain("sqlwb:csv-tables");
+    expect(fake.storedKeys).toContain("sqlwb:editor-draft");
     expect(fake.storedKeys.every((key) => key.startsWith("sqlwb:"))).toBe(true);
   });
 
