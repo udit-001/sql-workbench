@@ -1,0 +1,107 @@
+---
+title: Real SQL. Right in your browser.
+description: An embeddable SQL practice environment for interactive lessons, exercises, and hands-on learning.
+template: splash
+hero:
+  tagline: An embeddable SQL practice environment for interactive lessons, exercises, and hands-on learning. Real SQLite runs in the browser with graded exercises, CSV imports, schema tools, and a run journal.
+  actions:
+    - text: Try the Playground
+      link: https://udit-001.github.io/sql-workbench/standalone.html
+      icon: external
+      variant: primary
+      attrs:
+        target: _blank
+        rel: noopener noreferrer
+    - text: Get Started
+      link: /sql-workbench/getting-started/installation/
+      icon: right-arrow
+      variant: secondary
+---
+
+import { LinkButton, Aside } from '@astrojs/starlight/components';
+import WorkbenchDemo from '../../components/WorkbenchDemo.astro';
+import { withBase } from '../../lib/url';
+
+<p class="landing-lede">
+  The standalone playground opens the complete SQL environment directly in your browser.
+  It needs no installation and no account.
+</p>
+
+<div class="landing-actions">
+  <LinkButton href="https://udit-001.github.io/sql-workbench/standalone.html" variant="primary" icon="external" target="_blank" rel="noopener noreferrer">
+    Open the standalone playground
+  </LinkButton>
+  <LinkButton href={withBase("getting-started/first-workbench/")} variant="secondary" icon="right-arrow">
+    Build your first workbench
+  </LinkButton>
+</div>
+
+## Try it live
+
+This is the real component running on this page, not a screenshot. Write a query, press
+<kbd>Ctrl</kbd>+<kbd>Enter</kbd>, open the schema panel, or click a table column to insert it.
+
+<WorkbenchDemo
+  dataset="ecommerce"
+  name="landing"
+  height="540px"
+  sql={`SELECT c.name, COUNT(o.id) AS orders
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+GROUP BY c.id
+ORDER BY orders DESC;`}
+/>
+
+## Add it to any page
+
+One module script and one custom element. The bundle carries SQLite, its worker, and all styles,
+and makes no side requests for the engine.
+
+```html title="index.html"
+<script type="module"
+        src="https://cdn.jsdelivr.net/gh/udit-001/sql-workbench@v0.9.0/dist/sql-workbench.js"></script>
+
+<sql-workbench namespace="my-app" dataset="ecommerce" style="display:block;height:560px"></sql-workbench>
+```
+
+[Install SQL Workbench](/getting-started/installation/) to use a pinned CDN release or self-host
+the single `sql-workbench.js` file. The component is framework-agnostic: it is a standard custom
+element that works in plain HTML, React, Vue, Svelte, and static lessons.
+
+## What you get
+
+- **A real SQLite engine** — run joins, CTEs, window functions, transactions, and schema changes
+  against an in-memory database in a dedicated Web Worker.
+- **Graded exercises** — pass expected result rows in `test`; **Check answer** grades the result,
+  not the query text.
+- **Bundled data and CSV imports** — start from five teaching datasets or drop your own CSV files
+  and query them as tables.
+- **Schema and diagram views** — browse tables and columns, insert identifiers, and inspect
+  foreign-key relationships.
+- **A practice journal** — record runs, checks, imports, and resets; listen for events or export a
+  Markdown practice log.
+- **Card mode and theming** — drop the chrome for lesson drills, and follow the host page's theme
+  or override a small set of `--wb-*` tokens.
+
+## Common tasks
+
+- [Embed a workbench in a lesson or website](/guides/embedding/)
+- [Create graded exercises](/guides/graded-exercises/)
+- [Load a dataset or author your own fixture](/guides/loading-datasets/)
+- [Import CSV files](/guides/importing-csv/)
+- [Customize colors and layout](/guides/customizing-appearance/)
+- [Track learner activity](/guides/tracking-learner-activity/)
+- [Read the API reference](/reference/attributes/)
+
+<Aside type="tip" title="Prefer a full SQL environment?">
+  The [standalone playground](https://udit-001.github.io/sql-workbench/standalone.html) includes a
+  full-height workbench and a dataset picker. Bookmark it for quick practice; use an embed when
+  SQL is part of a lesson or application.
+</Aside>
+
+## Open source
+
+SQL Workbench is developed in the
+[udit-001/sql-workbench repository](https://github.com/udit-001/sql-workbench). Release builds are
+published as a single-file artifact on
+[GitHub Releases](https://github.com/udit-001/sql-workbench/releases).

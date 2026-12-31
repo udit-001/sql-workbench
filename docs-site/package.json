@@ -1,0 +1,22 @@
+{
+  "name": "sql-workbench-docs",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "sync:assets": "node ../scripts/prepare-docs-assets.mjs",
+    "dev": "npm run sync:assets && astro dev",
+    "build": "npm run sync:assets && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/markdown-satteri": "^0.4.10",
+    "@astrojs/starlight": "^0.43.4",
+    "astro": "^7.5.5",
+    "starlight-llm-actions": "^0.13.0",
+    "starlight-llms-txt": "^0.12.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2"
+  }
+}

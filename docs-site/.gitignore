@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.astro/
+
+# Staged from the component package by scripts/prepare-docs-assets.mjs
+public/sql-workbench.js
+public/standalone.html
+public/standalone.js
+public/fixtures/
+public/screenshots/
+public/og-image.png
+public/.assets-stamp

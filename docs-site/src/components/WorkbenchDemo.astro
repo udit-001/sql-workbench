@@ -1,0 +1,129 @@
+---
+// Live demo of the real <sql-workbench> component. The docs site only
+// consumes the released artifact at <base>/sql-workbench.js and fixture
+// JSON at <base>/fixtures/<slug>.json; no component internals are used.
+interface Props {
+  dataset?: string;
+  name?: string;
+  sql?: string;
+  mode?: "card" | undefined;
+  label?: string;
+  concept?: string;
+  test?: string;
+  prompt?: string;
+  height?: string;
+  autofocus?: boolean;
+}
+
+const {
+  dataset,
+  name = "demo",
+  sql,
+  mode,
+  label,
+  concept,
+  test,
+  prompt,
+  height = "520px",
+  autofocus = false,
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL;
+const componentUrl = `${base}sql-workbench.js`;
+const fixtureUrl = dataset ? `${base}fixtures/${dataset}.json` : undefined;
+
+// One namespace per page + demo, so demos never share journals or drafts.
+const pageKey = Astro.url.pathname
+  .replace(/^\/+|\/+$/g, "")
+  .replace(/[^a-z0-9]+/gi, "-")
+  .toLowerCase() || "home";
+const namespace = `docs-${pageKey}-${name}`;
+
+const wrapperClass = mode === "card" ? "wb-demo-frame wb-demo-card" : "wb-demo-frame";
+---
+
+<figure class="wb-demo" data-wb-component-url={componentUrl}>
+  <div class={wrapperClass}>
+    <sql-workbench
+      namespace={namespace}
+      dataset={fixtureUrl}
+      mode={mode}
+      sql={sql}
+      label={label}
+      concept={concept}
+      test={test}
+      autofocus={autofocus}
+      style={`display:block;height:${height}`}
+    >{prompt ?? ""}</sql-workbench>
+  </div>
+</figure>
+
+<script is:inline>
+  (() => {
+    const url = document.querySelector("[data-wb-component-url]")?.getAttribute("data-wb-component-url");
+    if (!url || window.__sqlWorkbenchDocsLoader) return;
+    window.__sqlWorkbenchDocsLoader = import(url).catch((error) => {
+      console.error("[docs] failed to load sql-workbench.js", error);
+    });
+  })();
+</script>
+
+<style>
+  .wb-demo {
+    margin: 1.5rem 0 2rem;
+  }
+
+  .wb-demo-frame {
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background: var(--sl-color-bg);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  }
+
+  .wb-demo-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    max-width: 46rem;
+  }
+
+  .wb-demo-frame :global(sql-workbench) {
+    width: 100%;
+  }
+
+  .wb-demo-frame :global(sql-workbench:not(:defined)) {
+    display: grid !important;
+    place-items: center;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+    background:
+      linear-gradient(
+        var(--sl-color-bg-nav) 0 0
+      );
+  }
+
+  .wb-demo-frame :global(sql-workbench:not(:defined))::before {
+    content: "Loading SQL Workbench…";
+  }
+
+  .wb-demo-frame :global(sql-workbench:defined) {
+    animation: wb-demo-in 180ms ease-out;
+  }
+
+  @keyframes wb-demo-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wb-demo-frame :global(sql-workbench:defined) {
+      animation: none;
+    }
+  }
+</style>

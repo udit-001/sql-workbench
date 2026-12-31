@@ -1,30 +1,65 @@
-// Assembles the Pages site in dist/ from: the released component file
-// (already downloaded into dist/ by pages.yml), the docs page markup
-// (index.html, repointed from the dev entries to the two built files),
-// the docs bundle, and the fixtures.
-import { readFileSync, writeFileSync, mkdirSync, cpSync } from "node:fs";
+// Assembles the GitHub Pages site in root dist/ from two independent builds:
+//
+//   1. the docs-site Astro Starlight app (static output in docs-site/dist)
+//   2. the released single-file component artifact in dist/sql-workbench.js
+//
+// The component/standalone/fixtures are staged into docs-site/public by
+// scripts/prepare-docs-assets.mjs, which is invoked by `docs-site`'s build
+// script. This orchestrator only preserves the downloaded release artifact
+// and swaps the docs output into dist/. The component build and release
+// workflow are untouched.
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-mkdirSync("dist", { recursive: true });
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const DOCS = join(ROOT, "docs-site");
+const DIST = join(ROOT, "dist");
+const DOCS_OUT = join(DOCS, "dist");
+const COMPONENT = join(DIST, "sql-workbench.js");
 
-let html = readFileSync("index.html", "utf8");
-const devEntries =
-  '<script type="module" src="/src/main.ts"></script>\n    <script type="module" src="/src/docs.ts"></script>';
-const prodEntries =
-  '<script type="module" src="./sql-workbench.js"></script>\n    <script type="module" src="./docs.js"></script>';
-if (!html.includes(devEntries)) throw new Error("index.html dev entries missing or drifted");
-html = html.replace(devEntries, prodEntries);
-writeFileSync("dist/index.html", html);
+if (!existsSync(COMPONENT)) {
+  console.error(
+    "[build-pages] dist/sql-workbench.js is missing. Run `npm run build` first " +
+      "(or let the Pages workflow download the latest release into dist/).",
+  );
+  process.exit(1);
+}
 
-// Standalone page: the page bundle, which carries the dataset picker AND
-// the component (built from src/main.ts). NOT sql-workbench.js — that one
-// has no picker, and a page loading it shows an empty dropdown.
-let standalone = readFileSync("standalone.html", "utf8");
-const standaloneDevEntry = '<script type="module" src="/src/main.ts"></script>';
-const standaloneProdEntry = '<script type="module" src="./standalone.js"></script>';
-if (!standalone.includes(standaloneDevEntry)) throw new Error("standalone.html dev entry missing or drifted");
-standalone = standalone.replace(standaloneDevEntry, standaloneProdEntry);
-writeFileSync("dist/standalone.html", standalone);
+if (!existsSync(join(DOCS, "node_modules"))) {
+  console.error(
+    "[build-pages] docs-site dependencies are not installed. Run `npm --prefix docs-site install` first.",
+  );
+  process.exit(1);
+}
 
-cpSync("public/fixtures", "dist/fixtures", { recursive: true });
-cpSync("public/og-image.png", "dist/og-image.png");
-console.log("pages assembled in dist/");
+console.log("[build-pages] building docs-site (Astro Starlight)…");
+execFileSync("npm", ["--prefix", "docs-site", "run", "build"], {
+  cwd: ROOT,
+  stdio: "inherit",
+});
+
+if (!existsSync(join(DOCS_OUT, "index.html"))) {
+  console.error("[build-pages] docs-site/dist/index.html was not produced.");
+  process.exit(1);
+}
+
+// Preserve the downloaded release artifact while clearing stale docs output.
+for (const entry of readdirSync(DIST)) {
+  if (entry === "sql-workbench.js") continue;
+  rmSync(join(DIST, entry), { recursive: true, force: true });
+}
+
+cpSync(DOCS_OUT, DIST, { recursive: true, force: true });
+
+// docs-site/public staged a copy of sql-workbench.js; it is identical to the
+// root artifact, but assert the deployed file is present.
+if (!existsSync(COMPONENT)) {
+  console.error("[build-pages] dist/sql-workbench.js disappeared during assembly.");
+  process.exit(1);
+}
+
+mkdirSync(DIST, { recursive: true });
+const sizeMb = (statSync(COMPONENT).size / (1024 * 1024)).toFixed(2);
+console.log(`[build-pages] assembled dist/ (component ${sizeMb} MB, docs static export)`);
