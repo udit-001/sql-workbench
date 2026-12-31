@@ -62,6 +62,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     checkButton,
     stopButton,
     (present) => emptyStateView.setResultsPresent(present),
+    $("results-export-slot"),
   );
   ui.setBlocked(true);
   const bench = new Bench(engine, ui);

@@ -64,10 +64,13 @@ export const BENCH_TEMPLATE = `
 
     <div class="verdict" id="verdict" hidden aria-live="polite"></div>
 
-    <div class="tabs" role="tablist">
-      <button class="tab on" id="tab-results" role="tab" aria-selected="true">Results</button>
-      <button class="tab" id="tab-diagram" role="tab" aria-selected="false">Diagram</button>
-      <button class="tab" id="tab-history" role="tab" aria-selected="false">History <span id="history-count"></span></button>
+    <div class="tabs">
+      <div class="tabs-list" role="tablist">
+        <button class="tab on" id="tab-results" role="tab" aria-selected="true">Results</button>
+        <button class="tab" id="tab-diagram" role="tab" aria-selected="false">Diagram</button>
+        <button class="tab" id="tab-history" role="tab" aria-selected="false">History <span id="history-count"></span></button>
+      </div>
+      <span class="tabs-actions" id="results-export-slot"></span>
     </div>
 
     <section part="results" id="results" class="pane on pane-results" aria-live="polite" aria-label="Query results"></section>

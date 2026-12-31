@@ -14,6 +14,12 @@ export class FakeElement {
       for (const name of names) this.classList.names.delete(name);
     },
     contains: (name: string) => this.classList.names.has(name),
+    toggle: (name: string, force?: boolean) => {
+      const next = force ?? !this.classList.names.has(name);
+      if (next) this.classList.names.add(name);
+      else this.classList.names.delete(name);
+      return next;
+    },
   };
   readonly listeners = new Map<string, Listener[]>();
   readonly children: unknown[] = [];

@@ -12,6 +12,21 @@ class FakeElement {
   readonly style: Record<string, string> = {};
   readonly children: FakeElement[] = [];
   readonly attrs = new Map<string, string>();
+  private readonly listeners = new Map<string, Array<(event: unknown) => void>>();
+
+  addEventListener(type: string, listener: (event: unknown) => void): void {
+    const listeners = this.listeners.get(type) ?? [];
+    listeners.push(listener);
+    this.listeners.set(type, listeners);
+  }
+
+  dispatch(type: string, event: unknown = {}): void {
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
+  }
+
+  click(): void {
+    this.dispatch("click");
+  }
 
   append(...children: FakeElement[]): void {
     this.children.push(...children);
@@ -61,6 +76,7 @@ function setupUi(onResultsChange?: (present: boolean) => void) {
   const statusbar = new FakeElement() as unknown as HTMLElement;
   const verdict = new FakeElement() as unknown as HTMLElement;
   const stopButton = new FakeElement() as unknown as HTMLButtonElement;
+  const exportSlot = new FakeElement() as unknown as HTMLElement;
   const ui = new DomUi(
     runButton,
     results,
@@ -70,8 +86,18 @@ function setupUi(onResultsChange?: (present: boolean) => void) {
     checkButton,
     stopButton,
     onResultsChange,
+    exportSlot,
   );
-  return { ui, runButton, checkButton, stopButton, results, statusbar, verdict };
+  return { ui, runButton, checkButton, stopButton, results, statusbar, verdict, exportSlot };
+}
+
+function findByClass(root: FakeElement, className: string): FakeElement | null {
+  for (const child of root.children) {
+    if (child.className.split(/\s+/).includes(className)) return child;
+    const nested = findByClass(child, className);
+    if (nested) return nested;
+  }
+  return null;
 }
 
 describe("DomUi Check answer", () => {
@@ -211,5 +237,66 @@ describe("DomUi results invalidation", () => {
 
     ui.showBootError("Fixture missing");
     expect(changes).toEqual([true]);
+  });
+});
+
+describe("DomUi results export", () => {
+  function tabularOutcome() {
+    return {
+      kind: "ok" as const,
+      columns: ["id"],
+      rows: [[1]],
+      rowCount: 1,
+      truncated: false,
+      ms: 1,
+    };
+  }
+
+  it("mounts the export toolbar in the tab-bar slot, not above the table", () => {
+    const { ui, results, exportSlot } = setupUi();
+    ui.showOutcome(tabularOutcome());
+
+    const slot = exportSlot as unknown as FakeElement;
+    const toolbar = slot.children[0];
+    expect(toolbar?.className).toBe("result-export");
+    expect(findByClass(results as unknown as FakeElement, "result-export")).toBeNull();
+    expect(findByClass(results as unknown as FakeElement, "grid")).not.toBeNull();
+  });
+
+  it("clears the export slot when the next outcome is not tabular", () => {
+    const { ui, exportSlot } = setupUi();
+    const slot = exportSlot as unknown as FakeElement;
+
+    ui.showOutcome(tabularOutcome());
+    expect(slot.children).toHaveLength(1);
+
+    ui.showOutcome({
+      kind: "ok",
+      columns: [],
+      rows: [],
+      rowCount: 0,
+      truncated: false,
+      ms: 1,
+    });
+    expect(slot.children).toHaveLength(0);
+
+    ui.showOutcome(tabularOutcome());
+    ui.showOutcome({ kind: "error", message: "no such table: missing" });
+    expect(slot.children).toHaveLength(0);
+  });
+
+  it("clears the export slot on clearResults and stopped runs", () => {
+    const { ui, results, exportSlot } = setupUi();
+    const slot = exportSlot as unknown as FakeElement;
+
+    ui.showOutcome(tabularOutcome());
+    ui.clearResults();
+    expect(slot.children).toHaveLength(0);
+
+    ui.showOutcome(tabularOutcome());
+    (results as unknown as FakeElement).querySelector = (selector: string) =>
+      selector === "table" ? new FakeElement() : null;
+    ui.showStopped();
+    expect(slot.children).toHaveLength(0);
   });
 });

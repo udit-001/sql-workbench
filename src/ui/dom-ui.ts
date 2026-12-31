@@ -3,6 +3,7 @@ import type { BenchAction, BenchUi, BenchVerdict } from "../bench-kit/bench";
 import { formatCount } from "../bench-kit/format";
 import { explainSqlError, type ErrorContext } from "../bench-kit/error-help";
 import { recoveryDoneMessage } from "../bench-kit/recovery";
+import { createResultExportMenu } from "./result-export-menu";
 
 export interface UiFeedback {
   setStatus(text: string): void;
@@ -42,6 +43,8 @@ export class DomUi implements BenchUi, UiFeedback {
     checkButton?: HTMLButtonElement,
     stopButton?: HTMLButtonElement,
     private readonly onResultsChange?: (present: boolean) => void,
+    /** Slot in the Results/Diagram/History bar where the export menu mounts. */
+    private readonly exportSlot?: HTMLElement | null,
   ) {
     this.runButton = runButton;
     this.results = results;
@@ -93,6 +96,7 @@ export class DomUi implements BenchUi, UiFeedback {
     this.results.replaceChildren(
       outcome.kind === "ok" ? renderOk(outcome) : this.renderError(outcome.message),
     );
+    this.syncExport(outcome);
     this.markResults(true);
     this.setStatus(
       outcome.kind === "ok"
@@ -103,7 +107,20 @@ export class DomUi implements BenchUi, UiFeedback {
 
   clearResults(): void {
     this.results.replaceChildren();
+    this.syncExport(undefined);
     this.markResults(false);
+  }
+
+  /** Result export lives in the tab bar and follows the result's lifetime. */
+  private syncExport(outcome: Outcome | undefined): void {
+    if (!this.exportSlot) return;
+    this.exportSlot.replaceChildren();
+    if (outcome?.kind !== "ok") return;
+    const menu = createResultExportMenu({
+      outcome,
+      setStatus: (text) => this.setStatus(text),
+    });
+    if (menu) this.exportSlot.append(menu);
   }
 
   /** After Stop, replace a previous query's table so its rows cannot be
@@ -115,6 +132,7 @@ export class DomUi implements BenchUi, UiFeedback {
     note.style.padding = "14px 16px";
     note.textContent = recoveryDoneMessage("stop");
     this.results.replaceChildren(note);
+    this.syncExport(undefined);
     this.markResults(true);
   }
 
@@ -167,6 +185,7 @@ export class DomUi implements BenchUi, UiFeedback {
     panel.className = "boot-error";
     panel.textContent = message;
     this.results.replaceChildren(panel);
+    this.syncExport(undefined);
     this.markResults(true);
     this.failed = true;
     this.setBlocked(true);
