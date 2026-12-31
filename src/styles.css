@@ -13,6 +13,7 @@
   --wb-accent: #5e81ac;
   --wb-ok: #4a7a2e;
   --wb-err: #bf4e5a;
+  --wb-err-ink: #8f3541;
   --wb-err-bg: #fce4e4;
   --wb-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --wb-kw: #5e81ac;
@@ -32,7 +33,8 @@
   --wb-accent: #81a1c1;
   --wb-ok: #95c088;
   --wb-err: #e8a0a0;
-  --wb-err-bg: #4c566a;
+  --wb-err-ink: #f2c1c7;
+  --wb-err-bg: #4b4353;
   --wb-kw: #81a1c1;
   --wb-str: #a3be8c;
   --wb-num: #b48ead;
@@ -396,23 +398,25 @@ button:active {
 }
 .verdict-box.miss {
   border-color: var(--wb-err);
+  background: var(--wb-err-bg);
 }
 .verdict-box.miss > span:first-child {
-  color: var(--wb-err);
+  color: var(--wb-err-ink);
   font-weight: 600;
 }
 .verdict-detail {
-  color: var(--wb-muted);
+  color: var(--wb-text);
 }
 .verdict-note {
   flex-basis: 100%;
-  color: var(--wb-muted);
+  color: var(--wb-text);
 }
+/* Staleness rides on a dashed border; opacity would drop the box below AA. */
 .verdict-box.stale {
-  opacity: 0.7;
+  border-style: dashed;
 }
 .verdict-stale {
-  color: var(--wb-muted);
+  color: var(--wb-text);
   font-size: 0.72rem;
 }
 .run {
@@ -451,7 +455,7 @@ button:active {
 }
 .stop:hover:not(:disabled) {
   background: var(--wb-err-bg);
-  color: var(--wb-err);
+  color: var(--wb-err-ink);
   border-color: var(--wb-err);
 }
 .check[hidden] {
@@ -622,23 +626,14 @@ table.grid {
   color: var(--wb-text);
 }
 /* Panel-scoped colors: the pink/dark error backgrounds fail AA with the
-   global muted token, so these use tones measured >= 4.5:1 (WCAG AA). */
+   global muted token, so error surfaces use --wb-err-ink and the regular
+   strong/text tokens (all measured >= 4.5:1, WCAG AA). */
 .error-panel .error-original code,
 .error-panel .error-toggle {
-  color: var(--wb-strong); /* #3b4252 on #fce4e4 = 8.3:1 */
+  color: var(--wb-strong);
 }
 .error-panel .error-label {
-  color: #8f3541; /* 6.3:1 on #fce4e4 — keeps the red identity */
-}
-.bench[data-theme="dark"] .error-panel .error-original code,
-.bench[data-theme="dark"] .error-panel .error-toggle {
-  color: var(--wb-heading); /* #eceff4 on #4c566a = 6.4:1 */
-}
-.bench[data-theme="dark"] .error-panel .error-suggestion {
-  color: var(--wb-heading); /* dark --text only reaches 3.8:1 here */
-}
-.bench[data-theme="dark"] .error-panel .error-label {
-  color: #f2c1c7; /* 4.65:1 on #4c566a */
+  color: var(--wb-err-ink);
 }
 .error-original {
   opacity: 1;

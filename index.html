@@ -54,7 +54,7 @@
         --page-border: #e2e6ee;
         --page-ink: #3b4252;
         --page-muted: #767e8c;
-        --page-accent: #5e81ac;
+        --page-accent: #4c6a92;
         /* Spacing scale — 4pt base; the number is the multiplier. */
         --space-1: 4px;
         --space-2: 8px;
@@ -77,6 +77,20 @@
         background: var(--page-bg);
         color: var(--page-ink);
         font: 16px/1.6 Inter, system-ui, sans-serif;
+      }
+      /* Prose links are authored bare — pin them to the theme accent so the
+         UA's default blue/visited colour never leaks onto the page. */
+      a,
+      a:visited {
+        color: var(--page-accent);
+      }
+      a:hover {
+        color: var(--page-ink);
+      }
+      a:focus-visible {
+        outline: 2px solid var(--page-accent);
+        outline-offset: 2px;
+        border-radius: 2px;
       }
       .wrap { max-width: 1020px; margin: 0 auto; padding: 0 var(--space-6) var(--space-16); }
       header.page {
