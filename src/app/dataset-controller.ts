@@ -9,7 +9,7 @@ import { loadSchema } from "../bench-kit/schema";
 import type { SchemaSession } from "../bench-kit/schema-session";
 import { buildSwitchPrompt, type SwitchPrompt } from "../bench-kit/switch-prompt";
 import { WorkerRpcError } from "../bench-kit/wasm/worker-rpc";
-import type { DatasetControls } from "../ui/dataset-controls";
+import { FRESH_DATA_MESSAGE, type DatasetControls } from "../ui/dataset-controls";
 import type { UiFeedback } from "../ui/dom-ui";
 import type { ProblemSlot } from "../ui/problem-slot";
 import type { SqlEditor } from "../ui/sql-editor";
@@ -152,7 +152,7 @@ export function createDatasetController(options: DatasetControllerOptions): Data
     try {
       await state.serializeDataChange(async () => {
         if (!bench.dirtySinceSeed) {
-          state.setStatus("Data is already fresh — nothing to restore");
+          state.setStatus(FRESH_DATA_MESSAGE);
           return;
         }
         controls.setResetBusy(true);

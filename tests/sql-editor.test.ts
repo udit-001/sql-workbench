@@ -158,6 +158,22 @@ describe("SQL editor surface", () => {
     expect(surface.modified).toBe(false);
   });
 
+  it("notifies change listeners on input, setValue, and identifier insertion until unsubscribed", () => {
+    const { editor, surface } = setup("SELECT 1");
+    const changes = vi.fn();
+    const unsubscribe = surface.onChange(changes);
+
+    editor.value = "SELECT 2";
+    editor.dispatch("input");
+    surface.setValue("SELECT 3");
+    surface.insertIdentifier("x");
+    expect(changes).toHaveBeenCalledTimes(3);
+
+    unsubscribe();
+    surface.setValue("SELECT 4");
+    expect(changes).toHaveBeenCalledTimes(3);
+  });
+
   it("marks the editor modified after inserting an identifier", () => {
     const { editor, surface } = setup("SELECTFROM");
     editor.root.activeElement = editor;

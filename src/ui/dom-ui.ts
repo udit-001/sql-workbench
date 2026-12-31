@@ -45,6 +45,7 @@ export class DomUi implements BenchUi, UiFeedback {
     private readonly onResultsChange?: (present: boolean) => void,
     /** Slot in the Results/Diagram/History bar where the export menu mounts. */
     private readonly exportSlot?: HTMLElement | null,
+    private readonly canRun: () => boolean = () => true,
   ) {
     this.runButton = runButton;
     this.results = results;
@@ -61,7 +62,7 @@ export class DomUi implements BenchUi, UiFeedback {
   }
 
   private syncRunButton(): void {
-    const disabled = this.running || this.blocked || this.failed;
+    const disabled = this.running || this.blocked || this.failed || !this.canRun();
     this.runButton.disabled = disabled;
     this.runButton.textContent =
       this.running && this.runningAction === "run" ? "Running…" : "▸ Run query";
@@ -89,6 +90,10 @@ export class DomUi implements BenchUi, UiFeedback {
 
   setBlocked(blocked: boolean): void {
     this.blocked = blocked;
+    this.syncRunButton();
+  }
+
+  syncAvailability(): void {
     this.syncRunButton();
   }
 

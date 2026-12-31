@@ -53,6 +53,11 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
   const stopButton = $<HTMLButtonElement>("stop-btn");
 
   const emptyStateView = createEmptyStateView(host, $("empty-state"));
+  const editor = createSqlEditor(
+    editorTextarea,
+    $("highlight-layer"),
+    $("highlight-code"),
+  );
   const ui = new DomUi(
     runButton,
     $("results"),
@@ -63,14 +68,11 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     stopButton,
     (present) => emptyStateView.setResultsPresent(present),
     $("results-export-slot"),
+    () => editor.value.trim().length > 0,
   );
   ui.setBlocked(true);
+  const disposeEditorChange = editor.onChange(() => ui.syncAvailability());
   const bench = new Bench(engine, ui);
-  const editor = createSqlEditor(
-    editorTextarea,
-    $("highlight-layer"),
-    $("highlight-code"),
-  );
   const problem = createProblemSlot({
     bench,
     promptElement: $("problem-prompt"),
@@ -114,6 +116,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
         await state.dataset.reset(engine);
         await imports.restore();
         await schema.refresh();
+        bench.markSeeded();
         state.setStatusWithNotice(recoveryDoneMessage(reason));
       });
     } catch (err) {
@@ -225,6 +228,8 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
       });
     },
   });
+  datasetControls.setResetAvailable(bench.dirtySinceSeed);
+  bench.onDirtyChange((dirty) => datasetControls.setResetAvailable(dirty));
   const data = createDatasetController({
     engine,
     state,
@@ -304,6 +309,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     },
     dispose() {
       theme.dispose();
+      disposeEditorChange();
       queryControls.dispose();
       datasetControls.dispose();
       views.dispose();

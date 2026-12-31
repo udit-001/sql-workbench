@@ -119,6 +119,22 @@ describe("Bench dirty tracking", () => {
     expect(bench.dirtySinceSeed).toBe(false);
   });
 
+  it("notifies dirty listeners only when the dirty state changes", async () => {
+    const engine = new FakeEngine(() => okOutcome({ columns: [], rows: [] }));
+    const { ui } = recordingUi();
+    const bench = new Bench(engine, ui);
+    const seen: boolean[] = [];
+    bench.onDirtyChange((dirty) => seen.push(dirty));
+
+    await bench.submit("SELECT 1");
+    await bench.submit("DELETE FROM customers");
+    await bench.submit("INSERT INTO customers VALUES (1)");
+    bench.markSeeded();
+    bench.markSeeded();
+
+    expect(seen).toEqual([true, false]);
+  });
+
   it("marks dirty even when the mutation errors — earlier statements may have applied", async () => {
     const engine = new FakeEngine(() => errorOutcome("near \"bogus\": syntax error"));
     const { ui } = recordingUi();

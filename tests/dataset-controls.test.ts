@@ -23,6 +23,7 @@ describe("dataset controls adapter", () => {
   it("shows and hides the dataset chip with the title", () => {
     const ctx = setup();
     ctx.datasetChip.hidden = true;
+    ctx.controls.setResetAvailable(true);
 
     ctx.controls.showDataset("Chinook");
 
@@ -37,18 +38,43 @@ describe("dataset controls adapter", () => {
     expect(ctx.resetButton.title).toBe("Reset to an empty database — saved CSV imports stay");
   });
 
-  it("toggles the reset button busy state", () => {
+  it("keeps Reset disabled with the fresh-data reason until there is data to restore", () => {
     const ctx = setup();
+    expect(ctx.resetButton.disabled).toBe(true);
+    expect(ctx.resetButton.title).toBe("Data is already fresh — nothing to restore");
+
+    ctx.controls.showDataset("Chinook");
+    expect(ctx.resetButton.disabled).toBe(true);
+    expect(ctx.resetButton.title).toBe("Data is already fresh — nothing to restore");
+
+    ctx.controls.setResetAvailable(true);
+    expect(ctx.resetButton.disabled).toBe(false);
+    expect(ctx.resetButton.title).toBe("Restore the original Chinook sample data");
+
+    ctx.controls.setResetAvailable(false);
+    expect(ctx.resetButton.disabled).toBe(true);
+    expect(ctx.resetButton.title).toBe("Data is already fresh — nothing to restore");
+  });
+
+  it("toggles the reset button busy state while available", () => {
+    const ctx = setup();
+    ctx.controls.setResetAvailable(true);
 
     ctx.controls.setResetBusy(true);
     expect(ctx.resetButton.disabled).toBe(true);
 
     ctx.controls.setResetBusy(false);
     expect(ctx.resetButton.disabled).toBe(false);
+
+    ctx.controls.setResetBusy(true);
+    ctx.controls.setResetAvailable(false);
+    ctx.controls.setResetBusy(false);
+    expect(ctx.resetButton.disabled).toBe(true);
   });
 
   it("forwards reset and empty-load clicks and removes listeners on dispose", () => {
     const ctx = setup();
+    ctx.controls.setResetAvailable(true);
 
     ctx.resetButton.click();
     ctx.emptyLoadButton.click();

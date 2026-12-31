@@ -61,6 +61,15 @@ describe("query controls adapter", () => {
     expect(ctx.check).not.toHaveBeenCalled();
   });
 
+  it("skips the Run button when disabled", () => {
+    const ctx = setup();
+    ctx.runButton.disabled = true;
+
+    ctx.runButton.click();
+
+    expect(ctx.run).not.toHaveBeenCalled();
+  });
+
   it("routes Ctrl/Meta+Enter to run and Shift+Enter to check", () => {
     const ctx = setup({ hasProblem: true });
     const runKey = keydown();

@@ -69,7 +69,7 @@ afterEach(() => {
   else (globalThis as { document?: unknown }).document = previousDocument;
 });
 
-function setupUi(onResultsChange?: (present: boolean) => void) {
+function setupUi(onResultsChange?: (present: boolean) => void, canRun: () => boolean = () => true) {
   const runButton = new FakeElement() as unknown as HTMLButtonElement;
   const checkButton = new FakeElement() as unknown as HTMLButtonElement;
   const results = new FakeElement() as unknown as HTMLElement;
@@ -87,6 +87,7 @@ function setupUi(onResultsChange?: (present: boolean) => void) {
     stopButton,
     onResultsChange,
     exportSlot,
+    canRun,
   );
   return { ui, runButton, checkButton, stopButton, results, statusbar, verdict, exportSlot };
 }
@@ -139,6 +140,25 @@ describe("DomUi Check answer", () => {
     ui.setBlocked(true);
     expect((runButton as unknown as FakeElement).disabled).toBe(true);
     expect((checkButton as unknown as FakeElement).disabled).toBe(true);
+  });
+
+  it("keeps Run and Check disabled while the editor has no runnable SQL", () => {
+    let hasSql = false;
+    const { ui, runButton, checkButton } = setupUi(undefined, () => hasSql);
+    ui.setBlocked(true);
+    ui.setBlocked(false);
+    expect((runButton as unknown as FakeElement).disabled).toBe(true);
+    expect((checkButton as unknown as FakeElement).disabled).toBe(true);
+
+    hasSql = true;
+    ui.syncAvailability();
+    expect((runButton as unknown as FakeElement).disabled).toBe(false);
+    expect((checkButton as unknown as FakeElement).disabled).toBe(false);
+
+    ui.setRunning(true, "run");
+    hasSql = false;
+    ui.syncAvailability();
+    expect((runButton as unknown as FakeElement).disabled).toBe(true);
   });
 
   it("shows Stop only while a query is running", () => {

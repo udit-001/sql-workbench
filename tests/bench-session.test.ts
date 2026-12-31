@@ -34,6 +34,7 @@ interface MockContext {
     setValue: MockFn;
     refreshHighlight: MockFn;
     insertIdentifier: MockFn;
+    onChange: MockFn;
   };
   problem: { current: MockFn; set: MockFn };
   journal: {
@@ -126,6 +127,7 @@ function fakeElement() {
   const listeners = new Map<string, Listener[]>();
   return {
     textContent: "",
+    title: "",
     hidden: false,
     disabled: false,
     focus: vi.fn(),
@@ -216,6 +218,7 @@ function setup(opts: MountOptions = {}) {
       setValue: vi.fn(),
       refreshHighlight: vi.fn(),
       insertIdentifier: vi.fn(),
+      onChange: vi.fn(() => vi.fn()),
     },
     problem: { current: vi.fn(() => null), set: vi.fn() },
     journal: {
@@ -304,6 +307,36 @@ describe("bench session", () => {
       expect.stringContaining("Setup failed: boom"),
     );
     expect(errorLog).toHaveBeenCalled();
+  });
+
+  it("enables Reset data only while the copy is dirty", async () => {
+    const { session, ctx, element } = setup();
+    await session.boot();
+    const reset = element("reset-btn");
+    expect(reset.disabled).toBe(true);
+
+    await session.run("DELETE FROM t");
+    expect(reset.disabled).toBe(false);
+
+    await session.reset();
+    expect(reset.disabled).toBe(true);
+    expect(reset.title).toBe("Data is already fresh — nothing to restore");
+    expect(ctx.engine.load).toHaveBeenLastCalledWith([]);
+  });
+
+  it("clears the dirty state when recovery re-seeds the engine", async () => {
+    const { session, ctx, element } = setup();
+    await session.boot();
+    await session.run("DELETE FROM t");
+    expect(element("reset-btn").disabled).toBe(false);
+    vi.clearAllMocks();
+
+    element("stop-btn").click();
+    await until(() =>
+      ctx.ui.setBlocked.mock.calls.some((call: unknown[]) => call[0] === false),
+    );
+
+    expect(element("reset-btn").disabled).toBe(true);
   });
 
   it("serializes a reset behind an in-flight boot change", async () => {

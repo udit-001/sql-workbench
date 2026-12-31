@@ -7,6 +7,7 @@ export interface SqlEditor {
   setValue(value: string, options?: { clearCaret?: boolean }): void;
   refreshHighlight(): void;
   insertIdentifier(identifier: string): void;
+  onChange(listener: () => void): () => void;
 }
 
 export function createSqlEditor(
@@ -17,9 +18,14 @@ export function createSqlEditor(
   const scope = editor.getRootNode() as Document | ShadowRoot;
   let baseline = editor.value;
   let isModified = false;
+  const changeListeners = new Set<() => void>();
 
   function syncModified(): void {
     isModified = editor.value !== baseline;
+  }
+
+  function emitChange(): void {
+    for (const listener of changeListeners) listener();
   }
 
   function refreshHighlight(): void {
@@ -38,7 +44,10 @@ export function createSqlEditor(
   }
 
   editor.addEventListener("input", refreshHighlight);
-  editor.addEventListener("input", syncModified);
+  editor.addEventListener("input", () => {
+    syncModified();
+    emitChange();
+  });
   editor.addEventListener("scroll", () => {
     highlightLayer.scrollTop = editor.scrollTop;
     highlightLayer.scrollLeft = editor.scrollLeft;
@@ -85,6 +94,7 @@ export function createSqlEditor(
     editor.setSelectionRange(newCaret, newCaret);
     refreshHighlight(); // setRangeText doesn't fire input
     syncModified();
+    emitChange();
   }
 
   return {
@@ -100,8 +110,15 @@ export function createSqlEditor(
       isModified = false;
       if (options?.clearCaret) caret = null;
       refreshHighlight();
+      emitChange();
     },
     refreshHighlight,
     insertIdentifier,
+    onChange(listener) {
+      changeListeners.add(listener);
+      return () => {
+        changeListeners.delete(listener);
+      };
+    },
   };
 }

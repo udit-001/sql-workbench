@@ -21,6 +21,7 @@ export function createQueryControls(options: QueryControlsOptions): QueryControl
   const { host, editor, runButton, checkButton, stopButton } = options;
 
   function onRunClick(): void {
+    if (runButton.disabled) return;
     options.run(editor.value);
   }
   function onCheckClick(): void {

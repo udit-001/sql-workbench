@@ -183,10 +183,21 @@ export class Bench {
 
   /** Record that the database was just re-seeded (engine.load). */
   markSeeded(): void {
-    this.dirty = false;
+    this.setDirty(false);
+  }
+
+  onDirtyChange(listener: (dirty: boolean) => void): void {
+    this.dirtyListeners.push(listener);
   }
 
   private dirty = false;
+  private readonly dirtyListeners: Array<(dirty: boolean) => void> = [];
+
+  private setDirty(dirty: boolean): void {
+    if (this.dirty === dirty) return;
+    this.dirty = dirty;
+    for (const listener of this.dirtyListeners) listener(dirty);
+  }
 
   /** The problem the current slot grades, when one is set (LEARN-236).
       The orchestrator knows nothing about lists, progression, or the
@@ -221,7 +232,7 @@ export class Bench {
 
     // Any mutation attempt dirties the data, outcome aside: a failed
     // multi-statement script may still have applied its early statements.
-    if (mutatesData(query)) this.dirty = true;
+    if (mutatesData(query)) this.setDirty(true);
 
     this.ui.setRunning(true, "run");
     try {

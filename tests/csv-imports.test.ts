@@ -86,6 +86,7 @@ function setup() {
     setValue: vi.fn(),
     refreshHighlight: vi.fn(),
     insertIdentifier: vi.fn(),
+    onChange: vi.fn(() => vi.fn()),
   };
   const record = tableRecord();
   const tables: CsvTables = {

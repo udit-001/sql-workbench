@@ -46,6 +46,7 @@ function setup() {
     setValue: vi.fn(),
     refreshHighlight: vi.fn(),
     insertIdentifier: vi.fn(),
+    onChange: vi.fn(() => vi.fn()),
   };
   const problem = { set: vi.fn(), current: vi.fn(() => null) };
   const ui = { showBootError: vi.fn(), clearResults: vi.fn() };
