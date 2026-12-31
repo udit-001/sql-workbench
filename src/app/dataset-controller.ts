@@ -8,7 +8,6 @@ import { starterQuery } from "../bench-kit/prefill";
 import { loadSchema } from "../bench-kit/schema";
 import type { SchemaSession } from "../bench-kit/schema-session";
 import { WorkerRpcError } from "../bench-kit/wasm/worker-rpc";
-import { DEMO_DATASET } from "../demo-dataset";
 import type { DatasetControls } from "../ui/dataset-controls";
 import type { UiFeedback } from "../ui/dom-ui";
 import type { ProblemSlot } from "../ui/problem-slot";
@@ -36,7 +35,6 @@ export interface DatasetController {
     statements: string[],
     options?: { starterQuery?: string },
   ): Promise<void>;
-  loadDemo(): Promise<void>;
   setDataset(ref: string): Promise<string>;
   clearDataset(): Promise<void>;
   reset(): Promise<void>;
@@ -159,14 +157,5 @@ export function createDatasetController(options: DatasetControllerOptions): Data
     }
   }
 
-  async function loadDemo(): Promise<void> {
-    await state.serializeDataChange(async () => {
-      await loadDataset(DEMO_DATASET.id, DEMO_DATASET.title, DEMO_DATASET.statements, {
-        starterQuery: DEMO_DATASET.sampleQuery,
-      });
-      state.setStatusWithNotice("Sample dataset loaded");
-    });
-  }
-
-  return { loadDataset, loadDemo, setDataset, clearDataset, reset };
+  return { loadDataset, setDataset, clearDataset, reset };
 }

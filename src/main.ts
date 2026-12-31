@@ -27,6 +27,7 @@ import { SqlWorkbench } from "./sql-workbench";
 const SAMPLES: { slug: string; label: string }[] = [
   { slug: "bookshop", label: "Bookshop — your first queries" },
   { slug: "ecommerce", label: "E-commerce — your first JOIN" },
+  { slug: "demo", label: "Demo shop — compact JOIN practice" },
   { slug: "bike-rentals", label: "Bike rentals — joins & groups" },
   { slug: "food-delivery", label: "Food delivery — analysis" },
   { slug: "chinook", label: "Chinook — a real music-store schema" },

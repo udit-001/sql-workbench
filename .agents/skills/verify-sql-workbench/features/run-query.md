@@ -19,7 +19,7 @@ The standalone bench loads a bundled sample dataset, runs SQL in the browser's r
 - Type in the `SQL query` editor and choose `Run query` (or Ctrl/Cmd+Enter).
 - Choose a table or column button in the `Tables · <dataset>` sidebar; choose the `Results` / `Diagram` / `History` tabs.
 - Choose `Reset data`.
-- Choose `Load sample dataset` from the empty state.
+- Choose `Load sample dataset` from the empty state; it loads the bundled `demo` sample through the same dataset switch as the picker.
 
 ## Driving it with agent-browser
 
@@ -43,7 +43,7 @@ Preconditions:
 - Raw CSS selectors do not reach the shadow root; `textarea[aria-label="SQL query"]` finds nothing. Use snapshot refs or `find role ... --name "SQL query"`.
 - Loading a dataset from the picker journals `Reset sample data <fixture>`; booting with `?dataset=` does not. Do not assume history counts start at zero queries.
 - Statements that return no rows (INSERT, UPDATE, CREATE) still succeed, with status `0 rows · <ms> ms · showing all · statement executed` and the results text `Statement executed — no rows to show.`.
-- The boot prefill is `SELECT *\nFROM <first table>\nLIMIT 10;` in schema order: bookshop's first table is `authors`, ecommerce's is `customers`.
+- The boot prefill is `SELECT *\nFROM <first table>\nLIMIT 10;` in schema order: bookshop's first table is `authors`, ecommerce's is `customers`, demo's is `customers`. Choosing `Load sample dataset` in the empty state loads `demo`, sets `?dataset=demo`, shows `Demo shop · sample data`, and journals `Reset sample data demo`.
 - The millisecond field in the statusbar varies per run; assert on the stable parts (`3 rows`, `showing all`, `statement executed`).
 - A `?dataset=` value with uppercase, spaces, or punctuation is refused before the bench boots (empty bench plus `#dataset-note`); a well-formed slug with no fixture file boots the bench but fails dataset load (`Setup failed` in the results pane).
 - The diagram pane draws after its tab becomes visible; read it after choosing the `Diagram` tab, not while it is hidden.

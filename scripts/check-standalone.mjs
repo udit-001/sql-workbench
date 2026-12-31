@@ -49,6 +49,13 @@ const bundled = readdirSync(new URL("../public/fixtures/", import.meta.url))
   .map((f) => f.replace(/\.json$/, ""))
   .sort();
 const ladder = [...main.matchAll(/\{ slug: "([^"]+)"/g)].map((m) => m[1]).sort();
+const benchSession = readFileSync(new URL("../src/app/bench-session.ts", import.meta.url), "utf8");
+const defaultSample = /const EMPTY_STATE_SAMPLE = "([^"]+)"/.exec(benchSession)?.[1];
+if (!defaultSample) {
+  failures.push("src/app/bench-session.ts has no EMPTY_STATE_SAMPLE constant");
+} else if (!ladder.includes(defaultSample)) {
+  failures.push(`empty-state sample "${defaultSample}" is not in the picker ladder`);
+}
 
 const missing = bundled.filter((s) => !ladder.includes(s));
 const extra = ladder.filter((s) => !bundled.includes(s));
@@ -85,7 +92,7 @@ if (BUILT) {
   if (!distPage.includes('src="./standalone.js"')) {
     problems.push('dist/standalone.html does not load ./standalone.js');
   }
-  for (const marker of ["dataset-picker", "Load a dataset"]) {
+  for (const marker of ["dataset-picker", "No sample data"]) {
     if (!bundle.includes(marker)) {
       problems.push(`dist/standalone.js is missing the picker marker "${marker}"`);
     }

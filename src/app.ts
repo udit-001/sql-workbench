@@ -85,7 +85,7 @@ export const BENCH_TEMPLATE = `
     <div class="empty-state" id="empty-state" hidden>
       <div class="empty-title">Get started</div>
       <div class="empty-hint">Write a CREATE TABLE statement and press Run, or</div>
-      <button class="empty-cta" id="empty-load-demo">Load sample dataset</button>
+      <button class="empty-cta" id="empty-load-sample">Load sample dataset</button>
     </div>
 
     <footer class="statusbar" part="statusbar" id="statusbar" aria-live="polite">Ready</footer>

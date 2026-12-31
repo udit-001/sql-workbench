@@ -26,6 +26,8 @@ import { createDatasetController } from "./dataset-controller";
 import { createQueryController } from "./query-controller";
 import { createSessionState } from "./session-state";
 
+const EMPTY_STATE_SAMPLE = "demo";
+
 export interface BenchSessionOptions {
   host: HTMLElement;
   opts: MountOptions;
@@ -197,9 +199,14 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
   const datasetControls = createDatasetControls({
     datasetChip: $("dataset-chip"),
     resetButton,
-    emptyLoadButton: $("empty-load-demo"),
+    emptyLoadButton: $("empty-load-sample"),
     onReset: () => void data.reset(),
-    onEmptyLoad: () => void data.loadDemo(),
+    onEmptyLoad: () => {
+      void data.setDataset(EMPTY_STATE_SAMPLE).catch((err: unknown) => {
+        console.error("[sql-workbench] sample load failed", err);
+        state.setStatus((err as Error)?.message ?? String(err));
+      });
+    },
   });
   const data = createDatasetController({
     engine,

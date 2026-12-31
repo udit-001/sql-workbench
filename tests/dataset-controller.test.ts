@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDatasetController, type DatasetControllerOptions } from "../src/app/dataset-controller";
 import { createSessionState } from "../src/app/session-state";
-import { DEMO_DATASET } from "../src/demo-dataset";
 
 vi.mock("../src/bench-kit/schema", () => ({
   loadSchema: vi.fn(async () => []),
@@ -122,15 +121,6 @@ describe("dataset controller", () => {
     await ctx.controller.reset();
     expect(ctx.recoverEngine).toHaveBeenCalledOnce();
     expect(ctx.controls.setResetBusy).toHaveBeenLastCalledWith(false);
-  });
-
-  it("loads the demo dataset through loadDemo", async () => {
-    const ctx = setup();
-    await ctx.controller.loadDemo();
-    expect(ctx.dataset.current.id).toBe("demo");
-    expect(ctx.engine.load).toHaveBeenCalledWith(DEMO_DATASET.statements);
-    expect(ctx.editor.setValue).toHaveBeenCalledWith(DEMO_DATASET.sampleQuery);
-    expect(ctx.statuses).toContain("Sample dataset loaded");
   });
 
   it("switches to no sample data, replays imports, hides the chip, and journals the reset", async () => {

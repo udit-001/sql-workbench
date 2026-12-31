@@ -165,7 +165,7 @@ npm install
 npm run dev             # localhost:5173
 npm test                # vitest
 npm run typecheck       # tsc --noEmit
-npm run build           # dist/ = demo + single-file component + fixtures
+npm run build           # dist/ = standalone + single-file component + fixtures
 ```
 
 Architecture details in [AGENTS.md](AGENTS.md).

@@ -384,6 +384,21 @@ describe("bench session", () => {
     );
   });
 
+  it("loads the empty-state sample through the dataset switch path", async () => {
+    const { session, ctx, element } = setup();
+    await session.boot();
+    ctx.fixture = { id: "demo", title: "Demo shop", sql: "CREATE TABLE t(x);" };
+
+    element("empty-load-sample").click();
+    await until(() => ctx.journal.recordEvent.mock.calls.length > 0);
+
+    expect(ctx.engine.load).toHaveBeenLastCalledWith(["CREATE TABLE t(x);"]);
+    expect(element("dataset-chip").textContent).toBe("Demo shop · sample data");
+    expect(ctx.journal.recordEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "dataset-reset", fixture: "demo" }),
+    );
+  });
+
   it("focuses the editor on boot only when autofocus is opted in", async () => {
     const body = {};
     vi.stubGlobal("document", { activeElement: body, body });

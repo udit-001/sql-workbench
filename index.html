@@ -437,6 +437,7 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
         <tr><th>Dataset</th><th>What it holds</th></tr>
         <tr><td><code>bookshop</code></td><td>2 tables: 64 books, 28 authors. First SELECT, WHERE, ORDER BY, LIKE, IS NULL.</td></tr>
         <tr><td><code>ecommerce</code></td><td>4 tables: customers, products, orders, order_items with foreign keys. Joins and grouping.</td></tr>
+        <tr><td><code>demo</code></td><td>4 tables: a compact shop (5 customers, 8 orders) for quick JOIN and GROUP BY practice.</td></tr>
         <tr><td><code>bike-rentals</code></td><td>3 tables: JOIN, LEFT JOIN, GROUP BY, HAVING, self-join, strftime grouping.</td></tr>
         <tr><td><code>food-delivery</code></td><td>4 tables: strftime, CASE WHEN, subqueries, CTEs, window functions, COALESCE.</td></tr>
         <tr><td><code>chinook</code></td><td>11 tables: a real music-store schema (artists, albums, tracks, customers, invoices), MIT licensed.</td></tr>
@@ -481,7 +482,8 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
       <h2 id="empty">Empty state: start from scratch</h2>
       <p class="desc">
         Omit <code>dataset</code> and the bench starts empty: no tables, no data, and a
-        <strong>Load sample dataset</strong> button. Users can also create a table with SQL. Try it
+        <strong>Load sample dataset</strong> button that loads the bundled <code>demo</code> sample
+        through the same dataset switch as the picker. Users can also create a table with SQL. Try it
         below; this embed also opts into <code>autofocus</code>:
       </p>
       <div class="demo-frame"><sql-workbench id="empty-demo" namespace="docs-empty" autofocus></sql-workbench></div>

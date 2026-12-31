@@ -9,6 +9,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Default seed fixtures from `public/fixtures/` (the app fetch resolves relative to the page root):
   - `bookshop`: tables `authors` (28 rows) and `books` (64 rows).
   - `ecommerce`: tables `customers` (6), `products` (4), `orders` (10), `order_items` (12).
+  - `demo`: tables `customers` (5), `products` (4), `orders` (8), `order_items` (10).
   - Also available: `bike-rentals`, `food-delivery`, `chinook`.
 - Each bench instance keeps its own journal and imported tables under its `namespace` attribute (standalone uses the default namespace; docs-page benches declare their own).
 - Drive only an instance this run started.

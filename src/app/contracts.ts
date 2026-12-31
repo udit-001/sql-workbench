@@ -11,15 +11,15 @@ export interface MountOptions {
   /** Storage namespace: two benches on one page get separate journals
       and imported tables. Defaults to the standalone namespace. */
   namespace?: string;
-  /** Dataset reference to load instead of the built-in demo dataset: a bare
-   *  slug resolves to `fixtures/<id>.json` relative to the app root, while a
-   *  root-relative path or absolute URL is fetched verbatim — the host owns
-   *  storage and serving (pharos: its workspace datasets API). */
+  /** Dataset reference to load at boot: a bare slug resolves to
+   *  `fixtures/<id>.json` relative to the app root, while a root-relative
+   *  path or absolute URL is fetched verbatim — the host owns storage and
+   *  serving (pharos: its workspace datasets API). */
   dataset?: string;
   /** Boot-time editor prefill ("starter query"). Wins over the dataset-
-      derived and demo defaults; set once at connect — post-connect control
-      is run(). Prefilling is not an action: nothing is journaled, and an
-      invalid query surfaces through the learner's own run. */
+      derived default; set once at connect — post-connect control is run().
+      Prefilling is not an action: nothing is journaled, and an invalid query
+      surfaces through the learner's own run. */
   sql?: string;
   /** Problem slot (LEARN-236): graded practice without any LeetCode
       chrome — one element is one problem; navigation belongs to the
