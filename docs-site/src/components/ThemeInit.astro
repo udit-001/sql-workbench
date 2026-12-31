@@ -1,0 +1,21 @@
+---
+---
+
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    const initial = (() => {
+      try {
+        const stored = localStorage.getItem("themeMode");
+        if (stored === "dark" || stored === "light") return stored;
+      } catch (_) {}
+      return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    })();
+    const apply = (mode) => {
+      root.classList.toggle("dark", mode === "dark");
+      root.dataset.theme = mode;
+    };
+    apply(initial);
+    document.addEventListener("basecoat:themechange", (event) => apply(event.detail.mode));
+  })();
+</script>
