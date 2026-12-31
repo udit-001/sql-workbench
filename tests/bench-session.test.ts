@@ -369,6 +369,21 @@ describe("bench session", () => {
     expect(ctx.schema.refresh).toHaveBeenCalledOnce();
   });
 
+  it("clears to no sample data and hides the dataset chip", async () => {
+    const { session, ctx, element } = setup();
+    ctx.fixture = { id: "chinook", title: "Chinook", sql: "CREATE TABLE t(x);" };
+    await session.setDataset("chinook");
+    expect(element("dataset-chip").hidden).toBe(false);
+
+    await session.clearDataset();
+
+    expect(ctx.engine.load).toHaveBeenLastCalledWith([]);
+    expect(element("dataset-chip").hidden).toBe(true);
+    expect(ctx.journal.recordEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "dataset-reset", fixture: "empty" }),
+    );
+  });
+
   it("focuses the editor on boot only when autofocus is opted in", async () => {
     const body = {};
     vi.stubGlobal("document", { activeElement: body, body });

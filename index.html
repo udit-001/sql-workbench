@@ -431,7 +431,8 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
       </p>
       <p class="desc"><strong>Bundled samples</strong> — served from
         <code>public/fixtures/</code> and listed in the
-        <a href="standalone.html">standalone</a> dataset picker:</p>
+        <a href="standalone.html">the standalone page</a> dataset picker
+        (which also offers <strong>No sample data — start from scratch</strong>):</p>
       <table style="margin-bottom: var(--space-3)">
         <tr><th>Dataset</th><th>What it holds</th></tr>
         <tr><td><code>bookshop</code></td><td>2 tables: 64 books, 28 authors. First SELECT, WHERE, ORDER BY, LIKE, IS NULL.</td></tr>
@@ -473,7 +474,8 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
         Hosts can switch datasets without a reload with <code>setDataset(ref)</code>: it fetches,
         re-seeds, refreshes the schema, resets the editor to a starter query, and clears any loaded
         problem. A bad ref rejects with a plain-language error and leaves the current dataset in
-        place.
+        place. <code>clearDataset()</code> does the same for an empty database: saved CSV imports
+        replay and the journal keeps its events.
       </p>
 
       <h2 id="empty">Empty state: start from scratch</h2>
@@ -544,6 +546,7 @@ const md = await bench.exportMarkdown();  // paste-ready practice log</code></pr
             <tr><td><code>loadedProblem</code></td><td>the loaded problem, or null</td></tr>
             <tr><td><code>reset()</code></td><td>restores the dataset's seed data</td></tr>
             <tr><td><code>setDataset(ref)</code></td><td>switch dataset without a reload; rejects leaving the current one in place</td></tr>
+            <tr><td><code>clearDataset()</code></td><td>replace the dataset with an empty database; saved CSV imports replay</td></tr>
             <tr><td><code>events()</code></td><td>journal entries, newest first</td></tr>
             <tr><td><code>exportMarkdown()</code></td><td>journal as a Markdown practice log</td></tr>
             <tr><td><code>setTheme(t)</code></td><td><code>"light"</code> or <code>"dark"</code></td></tr>

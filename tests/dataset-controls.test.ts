@@ -20,7 +20,7 @@ function setup() {
 }
 
 describe("dataset controls adapter", () => {
-  it("shows the dataset chip with the title", () => {
+  it("shows and hides the dataset chip with the title", () => {
     const ctx = setup();
     ctx.datasetChip.hidden = true;
 
@@ -28,6 +28,11 @@ describe("dataset controls adapter", () => {
 
     expect(ctx.datasetChip.textContent).toBe("Chinook · sample data");
     expect(ctx.datasetChip.hidden).toBe(false);
+
+    ctx.controls.hideDataset();
+
+    expect(ctx.datasetChip.textContent).toBe("");
+    expect(ctx.datasetChip.hidden).toBe(true);
   });
 
   it("toggles the reset button busy state", () => {

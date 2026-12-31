@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSessionState } from "../src/app/session-state";
-import { CsvImportEngineFailure, type CsvTables } from "../src/bench-kit/csv-tables";
+import {
+  CsvImportEngineFailure,
+  CsvTableNameConflictError,
+  type CsvTables,
+} from "../src/bench-kit/csv-tables";
 import type { ImportedTable } from "../src/bench-kit/csv-store";
 import { starterQuery } from "../src/bench-kit/prefill";
 import { createCsvImports } from "../src/ui/csv-imports";
@@ -92,6 +96,10 @@ function setup() {
   };
   const selectView = vi.fn();
   const recoverEngine = vi.fn(async () => {});
+  let sampleDataset = true;
+  const clearDataset = vi.fn(async () => {
+    sampleDataset = false;
+  });
   const imports = createCsvImports({
     host: host as unknown as HTMLElement,
     analyzer: parseAnalyzer(),
@@ -102,6 +110,8 @@ function setup() {
     tables,
     selectView,
     recoverEngine,
+    hasSampleDataset: () => sampleDataset,
+    clearDataset,
   });
   return {
     imports,
@@ -112,6 +122,7 @@ function setup() {
     statuses,
     selectView,
     recoverEngine,
+    clearDataset,
   };
 }
 
@@ -173,6 +184,32 @@ describe("csv imports adapter", () => {
 
     ctx.imports.dispose();
     expect(ctx.host.listeners.get("drop")).toEqual([]);
+  });
+
+  it("offers to switch to no sample data when an import name collides", async () => {
+    const ctx = setup();
+    ctx.tables.importTable = vi.fn(async () => {
+      throw new CsvTableNameConflictError("people");
+    });
+
+    ctx.host.dispatch("drop", {
+      preventDefault() {},
+      dataTransfer: { files: [fakeFile("people.csv")] },
+    });
+    await flush();
+    await until(() => !ctx.modalElements.importButton.disabled);
+    ctx.modalElements.importButton.dispatch("click");
+    await until(() => !ctx.modalElements.errorBox.hidden);
+
+    const [text, action] = ctx.modalElements.errorBox.children as FakeElement[];
+    expect(text?.textContent).toContain("already has a table with that name");
+    expect(action?.textContent).toBe("Use no sample data");
+
+    action?.dispatch("click");
+    await flush();
+
+    expect(ctx.clearDataset).toHaveBeenCalledOnce();
+    expect(ctx.modalElements.errorBox.hidden).toBe(true);
   });
 
   it("recovers the engine and reports a friendly message when the import crashes", async () => {

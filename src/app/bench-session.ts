@@ -1,6 +1,7 @@
 import { Bench } from "../bench-kit/bench";
 import { createCsvTables } from "../bench-kit/csv-tables";
 import { CsvWorker } from "../bench-kit/csv-worker";
+import { EMPTY_DATASET } from "../bench-kit/dataset-state";
 import { FixtureError, fetchDataset } from "../bench-kit/fixture";
 import { resolveBootPrefill } from "../bench-kit/prefill";
 import {
@@ -166,6 +167,8 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     tables,
     selectView: (view) => views.select(view),
     recoverEngine: () => recoverEngine(),
+    hasSampleDataset: () => state.dataset.current.id !== EMPTY_DATASET.id,
+    clearDataset: () => data.clearDataset(),
   });
 
   const query = createQueryController({
@@ -262,6 +265,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     },
     reset: () => data.reset(),
     setDataset: (ref) => data.setDataset(ref),
+    clearDataset: () => data.clearDataset(),
     exportMarkdown: () => journal.exportMarkdown(),
     events: () => journal.events(),
     setTheme(t) {

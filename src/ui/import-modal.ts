@@ -5,6 +5,17 @@ import { formatCount } from "../bench-kit/format";
 
 export type ImportSelection = CsvImportSelection;
 
+export class ImportRecoveryError extends Error {
+  constructor(
+    message: string,
+    readonly actionLabel: string,
+    readonly action: () => Promise<void>,
+  ) {
+    super(message);
+    this.name = "ImportRecoveryError";
+  }
+}
+
 /**
  * The Import CSV modal (LEARN-204): file meta, preview rows,
  * auto-derived sanitized table name, delimiter/header overrides.
@@ -264,7 +275,11 @@ export class ImportModal {
       });
     } catch (err) {
       this.setImporting(false);
-      this.showError((err as Error)?.message ?? String(err));
+      if (err instanceof ImportRecoveryError) {
+        this.showError(err.message, err);
+      } else {
+        this.showError((err as Error)?.message ?? String(err));
+      }
       return;
     }
     this.setImporting(false);
@@ -272,9 +287,34 @@ export class ImportModal {
     onImported?.();
   }
 
-  private showError(message: string): void {
-    this.errorBox.textContent = message;
+  private showError(message: string, recovery?: ImportRecoveryError): void {
+    if (!recovery) {
+      this.errorBox.textContent = message;
+      this.errorBox.hidden = false;
+      return;
+    }
+    const text = document.createElement("div");
+    text.textContent = message;
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "import-recover";
+    action.textContent = recovery.actionLabel;
+    action.addEventListener("click", () => void this.runRecovery(recovery, action));
+    this.errorBox.replaceChildren(text, action);
     this.errorBox.hidden = false;
+  }
+
+  private async runRecovery(recovery: ImportRecoveryError, action: HTMLButtonElement): Promise<void> {
+    action.disabled = true;
+    action.textContent = "Switching…";
+    try {
+      await recovery.action();
+      this.errorBox.replaceChildren();
+      this.errorBox.hidden = true;
+      this.importButton.focus();
+    } catch (err) {
+      this.showError((err as Error)?.message ?? String(err));
+    }
   }
 
   private delimiter(): string {

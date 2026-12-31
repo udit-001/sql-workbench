@@ -1199,6 +1199,22 @@ table.preview-table {
   }
 }
 
+.import-recover {
+  margin-top: 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--wb-strong);
+  border: 1px solid var(--wb-accent);
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+.import-recover:hover:not(:disabled) {
+  background: var(--wb-surface);
+}
+.import-recover:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 .boot-error {
   margin: 10px 14px;
   padding: 10px 12px;

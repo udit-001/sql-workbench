@@ -8,6 +8,7 @@ export interface DatasetControlsOptions {
 
 export interface DatasetControls {
   showDataset(title: string): void;
+  hideDataset(): void;
   setResetBusy(busy: boolean): void;
   dispose(): void;
 }
@@ -22,6 +23,10 @@ export function createDatasetControls(options: DatasetControlsOptions): DatasetC
     showDataset(title) {
       datasetChip.textContent = `${title} · sample data`;
       datasetChip.hidden = false;
+    },
+    hideDataset() {
+      datasetChip.textContent = "";
+      datasetChip.hidden = true;
     },
     setResetBusy(busy) {
       resetButton.disabled = busy;

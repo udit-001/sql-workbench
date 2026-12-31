@@ -3,6 +3,10 @@ import { createDatasetController, type DatasetControllerOptions } from "../src/a
 import { createSessionState } from "../src/app/session-state";
 import { DEMO_DATASET } from "../src/demo-dataset";
 
+vi.mock("../src/bench-kit/schema", () => ({
+  loadSchema: vi.fn(async () => []),
+}));
+
 function setup() {
   const statuses: string[] = [];
   const state = createSessionState({
@@ -32,6 +36,7 @@ function setup() {
   const ui = { showBootError: vi.fn() };
   const controls = {
     showDataset: vi.fn(),
+    hideDataset: vi.fn(),
     setResetBusy: vi.fn(),
   };
   const recordEvent = vi.fn(async () => {});
@@ -60,6 +65,7 @@ function setup() {
     bench,
     engine,
     editor,
+    problem,
     controls,
     imports,
     schema,
@@ -125,5 +131,26 @@ describe("dataset controller", () => {
     expect(ctx.engine.load).toHaveBeenCalledWith(DEMO_DATASET.statements);
     expect(ctx.editor.setValue).toHaveBeenCalledWith(DEMO_DATASET.sampleQuery);
     expect(ctx.statuses).toContain("Sample dataset loaded");
+  });
+
+  it("switches to no sample data, replays imports, hides the chip, and journals the reset", async () => {
+    const ctx = setup();
+    await ctx.controller.loadDataset("demo", "Demo", ["CREATE TABLE t(x);"]);
+    ctx.controls.hideDataset.mockClear();
+    ctx.editor.setValue.mockClear();
+
+    await ctx.controller.clearDataset();
+
+    expect(ctx.dataset.current).toEqual({ id: "empty", title: "Empty", seedStatements: [] });
+    expect(ctx.engine.load).toHaveBeenLastCalledWith([]);
+    expect(ctx.imports.replay).toHaveBeenCalledTimes(2);
+    expect(ctx.schema.refresh).toHaveBeenCalledTimes(2);
+    expect(ctx.controls.hideDataset).toHaveBeenCalledOnce();
+    expect(ctx.problem.set).toHaveBeenCalledWith(null);
+    expect(ctx.editor.setValue).toHaveBeenCalledWith("");
+    expect(ctx.recordEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "dataset-reset", fixture: "empty" }),
+    );
+    expect(ctx.statuses).toContain("Switched to no sample data");
   });
 });

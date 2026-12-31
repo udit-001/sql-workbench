@@ -8,7 +8,7 @@ export interface DatasetLoader {
   load(statements: string[]): Promise<void>;
 }
 
-const EMPTY_DATASET: Dataset = { id: "empty", title: "Empty", seedStatements: [] };
+export const EMPTY_DATASET: Dataset = { id: "empty", title: "Empty", seedStatements: [] };
 
 export class DatasetState {
   private active: Dataset = EMPTY_DATASET;

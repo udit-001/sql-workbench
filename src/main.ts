@@ -17,6 +17,7 @@
 // gap between the DOM existing and the element being defined.
 import "./dataset-param";
 import { datasetParamRejected, datasetParamSlug } from "./dataset-param";
+import { EMPTY_DATASET } from "./bench-kit/dataset-state";
 import { SqlWorkbench } from "./sql-workbench";
 
 /** The bundled fixtures in teaching order, not alphabetical: a ladder from
@@ -32,13 +33,15 @@ const SAMPLES: { slug: string; label: string }[] = [
 ];
 
 function wireDatasetPicker(): void {
-  const picker = document.getElementById("dataset-picker");
-  if (!(picker instanceof HTMLSelectElement)) return; // not the standalone page
-  const bench = document.querySelector<SqlWorkbench>("sql-workbench");
-  if (!bench) {
+  const pickerEl = document.getElementById("dataset-picker");
+  if (!(pickerEl instanceof HTMLSelectElement)) return; // not the standalone page
+  const picker: HTMLSelectElement = pickerEl;
+  const benchEl = document.querySelector<SqlWorkbench>("sql-workbench");
+  if (!benchEl) {
     console.warn("[standalone] #dataset-picker present but no <sql-workbench> — ignoring");
     return;
   }
+  const bench: SqlWorkbench = benchEl;
 
   // A refused ?dataset= leaves the bench booted Empty while the URL claims
   // a dataset, which reads as a broken page. ./dataset-param already
@@ -55,12 +58,10 @@ function wireDatasetPicker(): void {
     note.hidden = false;
   }
 
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = "Load a dataset…";
-  placeholder.disabled = true;
-  placeholder.selected = true;
-  picker.append(placeholder);
+  const empty = document.createElement("option");
+  empty.value = "";
+  empty.textContent = "No sample data — start from scratch";
+  picker.append(empty);
   for (const sample of SAMPLES) {
     const option = document.createElement("option");
     option.value = sample.slug;
@@ -74,39 +75,64 @@ function wireDatasetPicker(): void {
   // The picker only has to show the truth. A slug the list does not know (a
   // host-added fixture) still needs an option, or the select would display
   // nothing while a dataset is loaded.
+  function ensureOption(slug: string): void {
+    if (SAMPLES.some((s) => s.slug === slug)) return;
+    if (Array.from(picker.options).some((option) => option.value === slug)) return;
+    const option = document.createElement("option");
+    option.value = slug;
+    option.textContent = slug;
+    picker.append(option);
+  }
+
   if (datasetParamSlug) {
-    if (!SAMPLES.some((s) => s.slug === datasetParamSlug)) {
-      const option = document.createElement("option");
-      option.value = datasetParamSlug;
-      option.textContent = datasetParamSlug;
-      picker.append(option);
-    }
+    ensureOption(datasetParamSlug);
     picker.value = datasetParamSlug;
   }
 
+  // Reflect a landed dataset switch in the picker, element attribute, and
+  // URL. The dataset-reset event also covers switches started inside the
+  // bench, such as the import collision recovery.
+  function syncDataset(id: string): void {
+    const isEmpty = id === EMPTY_DATASET.id;
+    if (isEmpty) {
+      picker.value = "";
+      bench.removeAttribute("dataset");
+    } else {
+      ensureOption(id);
+      picker.value = id;
+      bench.setAttribute("dataset", id);
+    }
+    if (note) note.hidden = true; // the URL is honest now
+    const url = new URL(location.href);
+    if (isEmpty) {
+      url.searchParams.delete("dataset");
+      url.searchParams.delete("fixture");
+    } else {
+      url.searchParams.set("dataset", id);
+    }
+    history.replaceState(null, "", url);
+  }
+
+  bench.addEventListener("workbench-event", (event) => {
+    const detail = (event as CustomEvent<{ type?: string; fixture?: string }>).detail;
+    if (detail?.type === "dataset-reset" && typeof detail.fixture === "string") {
+      syncDataset(detail.fixture);
+    }
+  });
+
   picker.addEventListener("change", () => {
     // No allowlist check here, and deliberately so: every option value is
-    // either a slug from SAMPLES or one resolveDatasetParam already
-    // accepted, so picker.value can only ever be a slug. The untrusted
-    // surface is the query string, and it is filtered once, in
-    // resolveDatasetParam — not again on every click.
+    // either "" (no sample data), a slug from SAMPLES, or one
+    // resolveDatasetParam already accepted. The untrusted surface is the
+    // query string, filtered once in resolveDatasetParam.
     const slug = picker.value;
-    // Set the attribute and the URL only once the switch has landed, so a
-    // failed load leaves the picker and the URL describing what is actually
-    // in the database.
-    void bench
-      .setDataset(slug)
-      .then((id) => {
-        bench.setAttribute("dataset", id);
-        if (note) note.hidden = true; // the URL is honest now
-        const url = new URL(location.href);
-        url.searchParams.set("dataset", id);
-        history.replaceState(null, "", url);
-      })
-      .catch((err: unknown) => {
-        picker.value = bench.getAttribute("dataset") ?? "";
-        console.error("[standalone] dataset switch failed", err);
-      });
+    // A failed switch leaves the picker describing what is actually in the
+    // database: syncDataset runs only after the switch lands.
+    const switching = slug === "" ? bench.clearDataset() : bench.setDataset(slug);
+    void switching.catch((err: unknown) => {
+      picker.value = bench.getAttribute("dataset") ?? "";
+      console.error("[standalone] dataset switch failed", err);
+    });
   });
 }
 

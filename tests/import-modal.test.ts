@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CsvAnalysis } from "../src/bench-kit/csv";
 import type { CsvAnalyzer } from "../src/bench-kit/csv-worker";
-import type { ImportSelection } from "../src/ui/import-modal";
-import { deferred, flush, restoreGlobals, setupImportModal } from "./import-dom";
+import { ImportRecoveryError, type ImportSelection } from "../src/ui/import-modal";
+import {
+  deferred,
+  flush,
+  restoreGlobals,
+  setupImportModal,
+  type FakeElement,
+} from "./import-dom";
 
 afterEach(restoreGlobals);
 
@@ -105,6 +111,32 @@ describe("ImportModal import lifecycle", () => {
     expect(elements.overlay.classList.contains("closing")).toBe(true);
     flushTimers();
     expect(modal.isOpen()).toBe(false);
+  });
+
+  it("renders a recovery action for recoverable errors and clears the error after it succeeds", async () => {
+    const { document, elements, modal } = setupImportModal();
+    const action = vi.fn(async () => {});
+    modal.onExecute(async () => {
+      throw new ImportRecoveryError("orders is already in use", "Use no sample data", action);
+    });
+    await modal.openFor("orders.csv", CSV);
+
+    elements.importButton.dispatch("click");
+    await flush();
+
+    expect(modal.isOpen()).toBe(true);
+    expect(elements.errorBox.hidden).toBe(false);
+    const [text, button] = elements.errorBox.children as FakeElement[];
+    expect(text?.textContent).toBe("orders is already in use");
+    expect(button?.textContent).toBe("Use no sample data");
+
+    button?.dispatch("click");
+    await flush();
+
+    expect(action).toHaveBeenCalledOnce();
+    expect(elements.errorBox.hidden).toBe(true);
+    expect(document.activeElement).toBe(elements.importButton);
+    expect(modal.isOpen()).toBe(true);
   });
 
   it("runs the completion hook registered when the import started", async () => {

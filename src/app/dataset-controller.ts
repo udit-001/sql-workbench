@@ -1,8 +1,8 @@
 import type { Bench } from "../bench-kit/bench";
 import type { CsvTables } from "../bench-kit/csv-tables";
-import type { DatasetLoader } from "../bench-kit/dataset-state";
+import { EMPTY_DATASET, type DatasetLoader } from "../bench-kit/dataset-state";
 import type { Engine } from "../bench-kit/engine";
-import { fetchDataset, type Fixture } from "../bench-kit/fixture";
+import { fetchDataset } from "../bench-kit/fixture";
 import type { WorkbenchEvent } from "../bench-kit/journal";
 import { starterQuery } from "../bench-kit/prefill";
 import { loadSchema } from "../bench-kit/schema";
@@ -22,7 +22,7 @@ export interface DatasetControllerOptions {
   editor: SqlEditor;
   problem: ProblemSlot;
   ui: Pick<UiFeedback, "showBootError">;
-  controls: Pick<DatasetControls, "showDataset" | "setResetBusy">;
+  controls: Pick<DatasetControls, "showDataset" | "hideDataset" | "setResetBusy">;
   imports: Pick<CsvTables, "replay">;
   schema: Pick<SchemaSession, "refresh">;
   recordEvent(event: WorkbenchEvent): Promise<void>;
@@ -38,6 +38,7 @@ export interface DatasetController {
   ): Promise<void>;
   loadDemo(): Promise<void>;
   setDataset(ref: string): Promise<string>;
+  clearDataset(): Promise<void>;
   reset(): Promise<void>;
 }
 
@@ -62,21 +63,49 @@ export function createDatasetController(options: DatasetControllerOptions): Data
 
   async function setDataset(ref: string): Promise<string> {
     const fixture = await fetchDataset(ref);
-    return state.serializeDataChange(() => switchDataset(fixture));
+    return state.serializeDataChange(() =>
+      switchDataset({
+        load: () => loadDataset(fixture.id, fixture.title, [fixture.sql]),
+        fixtureId: fixture.id,
+        loaded: `Loaded ${fixture.title}`,
+        subject: fixture.title,
+      }),
+    );
   }
 
-  async function switchDataset(fixture: Fixture): Promise<string> {
+  async function clearDataset(): Promise<void> {
+    await state.serializeDataChange(() =>
+      switchDataset({
+        load: async () => {
+          await dataset.load(engine, EMPTY_DATASET);
+          await imports.replay();
+          await schema.refresh();
+          controls.hideDataset();
+        },
+        fixtureId: EMPTY_DATASET.id,
+        loaded: "Switched to no sample data",
+        subject: "the empty database",
+      }),
+    );
+  }
+
+  async function switchDataset(step: {
+    load: () => Promise<void>;
+    fixtureId: string;
+    loaded: string;
+    subject: string;
+  }): Promise<string> {
     const previous = dataset.current;
     try {
-      await loadDataset(fixture.id, fixture.title, [fixture.sql]);
+      await step.load();
     } catch (err) {
-      console.error("[sql-workbench] setDataset failed", err);
+      console.error("[sql-workbench] dataset switch failed", err);
       if (engine.dead || err instanceof WorkerRpcError) {
         ui.showBootError("The database engine failed — reload the page to restart it.");
       } else if (dataset.current === previous) {
-        state.setStatus(`Could not load ${fixture.title} — still on the previous dataset`);
+        state.setStatus(`Could not load ${step.subject} — still on the previous dataset`);
       } else {
-        state.setStatus(`Could not finish setting up ${fixture.title} — see console`);
+        state.setStatus(`Could not finish setting up ${step.subject} — see console`);
       }
       throw err;
     }
@@ -88,10 +117,10 @@ export function createDatasetController(options: DatasetControllerOptions): Data
       id: crypto.randomUUID(),
       type: "dataset-reset",
       ts: Date.now(),
-      fixture: fixture.id,
+      fixture: step.fixtureId,
     });
-    state.setStatusWithNotice(`Loaded ${fixture.title}`);
-    return fixture.id;
+    state.setStatusWithNotice(step.loaded);
+    return step.fixtureId;
   }
 
   async function reset(): Promise<void> {
@@ -139,5 +168,5 @@ export function createDatasetController(options: DatasetControllerOptions): Data
     });
   }
 
-  return { loadDataset, loadDemo, setDataset, reset };
+  return { loadDataset, loadDemo, setDataset, clearDataset, reset };
 }

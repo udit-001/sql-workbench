@@ -80,6 +80,9 @@ export interface WorkbenchHandle {
       ended up loaded; rejects with `FixtureError` (plain-language message) if
       the ref does not resolve, leaving the current dataset untouched. */
   setDataset(ref: string): Promise<string>;
+  /** Replace the current dataset with an empty database: saved CSV imports
+   *  replay and journal events stay; the problem slot clears. */
+  clearDataset(): Promise<void>;
   /** The whole session journal as Markdown. */
   exportMarkdown(): Promise<string>;
   /** All journaled events, newest first — same shapes the

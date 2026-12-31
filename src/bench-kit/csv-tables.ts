@@ -26,6 +26,13 @@ export class CsvImportEngineFailure {
   ) {}
 }
 
+export class CsvTableNameConflictError extends Error {
+  constructor(readonly tableName: string) {
+    super(`"${tableName}" is already in use — pick another table name.`);
+    this.name = "CsvTableNameConflictError";
+  }
+}
+
 export type RemoveCsvResult =
   | { status: "removed" }
   | { status: "missing" }
@@ -68,7 +75,7 @@ export function createCsvTables(options: CsvTablesOptions): CsvTables {
     const existing = findLiveImport(selection.tableName);
     const replace = existing !== undefined;
     if (!replace && (await hasImportNameConflict(engine, selection.tableName))) {
-      throw new Error(`"${selection.tableName}" is already in use — pick another table name.`);
+      throw new CsvTableNameConflictError(selection.tableName);
     }
 
     const script = await csv.buildScript(

@@ -1,5 +1,6 @@
 import {
   CsvImportEngineFailure,
+  CsvTableNameConflictError,
   type CsvImportSelection,
   type CsvTables,
 } from "../bench-kit/csv-tables";
@@ -9,7 +10,7 @@ import { formatCount } from "../bench-kit/format";
 import { createImportFlow } from "../bench-kit/import-flow";
 import { starterQuery } from "../bench-kit/prefill";
 import type { SessionState } from "../app/session-state";
-import { ImportModal } from "./import-modal";
+import { ImportModal, ImportRecoveryError } from "./import-modal";
 import type { SqlEditor } from "./sql-editor";
 
 export interface ImportModalElements {
@@ -35,6 +36,8 @@ export interface CsvImportsOptions {
   tables: CsvTables;
   selectView(view: string): void;
   recoverEngine(): Promise<void>;
+  hasSampleDataset(): boolean;
+  clearDataset(): Promise<void>;
 }
 
 export interface CsvImports {
@@ -75,11 +78,20 @@ export function createCsvImports(options: CsvImportsOptions): CsvImports {
           options.selectView(keepOnSchema ? "schema" : "results");
         });
       } catch (err) {
-        if (!(err instanceof CsvImportEngineFailure)) throw err;
-        if (err.recoverable) await options.recoverEngine();
-        throw new Error(
-          "The database engine crashed during the import — it has been restarted; try the import again.",
-        );
+        if (err instanceof CsvImportEngineFailure) {
+          if (err.recoverable) await options.recoverEngine();
+          throw new Error(
+            "The database engine crashed during the import — it has been restarted; try the import again.",
+          );
+        }
+        if (err instanceof CsvTableNameConflictError && options.hasSampleDataset()) {
+          throw new ImportRecoveryError(
+            `"${err.tableName}" is already in use — the current database already has a table with that name. Pick a different table name, or use no sample data.`,
+            "Use no sample data",
+            () => options.clearDataset(),
+          );
+        }
+        throw err;
       }
     },
   });
