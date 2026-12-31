@@ -1,19 +1,10 @@
-// Documentation contract + built-site checks.
-//
-// 1. API-drift guard: the reference pages must document every token, part,
-//    attribute, method, and event the component source exposes. This keeps
-//    docs and component in sync without importing component internals into
-//    the docs build.
-// 2. Built-site guard: every internal link in dist/ resolves to a generated
-//    file (or an existing anchor), required assets exist, and Pagefind built
-//    a search index.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DOCS = join(ROOT, "docs-site");
-const CONTENT = join(DOCS, "src", "content", "docs");
+const CONTENT = join(DOCS, "docs");
 const DIST = join(ROOT, "dist");
 const BASE = "/sql-workbench/";
 const failures = [];
@@ -34,20 +25,18 @@ function walk(dir, predicate, out = []) {
   return out;
 }
 
-/* ── 1. API contract checks ─────────────────────────────────────────── */
-
 const stylesCss = read(join(ROOT, "src", "styles.css"));
 const appSource = read(join(ROOT, "src", "app.ts"));
 const elementSource = read(join(ROOT, "src", "sql-workbench.ts"));
 
 const tokens = new Set([...stylesCss.matchAll(/(--wb-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
-const tokensDoc = read(join(CONTENT, "reference", "css-custom-properties.mdx"));
+const tokensDoc = read(join(CONTENT, "reference", "css-custom-properties.md"));
 for (const token of tokens) {
   if (!tokensDoc.includes(token)) fail(`CSS token not documented: ${token}`);
 }
 
 const parts = new Set([...appSource.matchAll(/part="([^"]+)"/g)].map((m) => m[1]));
-const partsDoc = read(join(CONTENT, "reference", "css-parts.mdx"));
+const partsDoc = read(join(CONTENT, "reference", "css-parts.md"));
 for (const part of parts) {
   if (!partsDoc.includes(part)) fail(`CSS part not documented: ${part}`);
 }
@@ -55,7 +44,7 @@ for (const part of parts) {
 const attrs = new Set(
   [...elementSource.matchAll(/(?:getAttribute|hasAttribute)\("([^"]+)"\)/g)].map((m) => m[1]),
 );
-const attrsDoc = read(join(CONTENT, "reference", "attributes.mdx"));
+const attrsDoc = read(join(CONTENT, "reference", "attributes.md"));
 for (const attr of attrs) {
   if (!attrsDoc.includes(attr)) fail(`HTML attribute not documented: ${attr}`);
 }
@@ -71,31 +60,58 @@ for (const m of classBody.matchAll(/^\s{2}(?:async\s+)?([a-zA-Z]\w*)\s*\(/gm)) {
   }
 }
 for (const m of classBody.matchAll(/^\s{2}get\s+([a-zA-Z]\w*)\s*\(/gm)) methods.add(m[1]);
-const methodsDoc = read(join(CONTENT, "reference", "methods.mdx"));
+const methodsDoc = read(join(CONTENT, "reference", "methods.md"));
 for (const method of methods) {
   if (!methodsDoc.includes(method)) fail(`Element member not documented: ${method}`);
 }
 
 const events = new Set([...elementSource.matchAll(/new CustomEvent\("([^"]+)"/g)].map((m) => m[1]));
-const eventsDoc = read(join(CONTENT, "reference", "events.mdx"));
+const eventsDoc = read(join(CONTENT, "reference", "events.md"));
 for (const event of events) {
   if (!eventsDoc.includes(event)) fail(`DOM event not documented: ${event}`);
 }
 
 const docsPkg = JSON.parse(read(join(DOCS, "package.json")));
 const allDeps = { ...docsPkg.dependencies, ...docsPkg.devDependencies };
-for (const banned of ["next", "fumadocs-core", "fumadocs-ui", "fumadocs-mdx"]) {
+for (const banned of [
+  "next",
+  "fumadocs-core",
+  "fumadocs-ui",
+  "fumadocs-mdx",
+  "@astrojs/starlight",
+  "starlight-llms-txt",
+  "starlight-llm-actions",
+]) {
   if (banned in allDeps) fail(`Banned dependency still present in docs-site: ${banned}`);
 }
 
-/* ── 2. Required built pages and assets ─────────────────────────────── */
+const pages = walk(CONTENT, (file) => file.endsWith(".mdx") || file.endsWith(".md")).map((file) =>
+  relative(CONTENT, file).replace(/\\/g, "/").replace(/\.(mdx?|md)$/, ""),
+);
+const manifest = JSON.parse(read(join(CONTENT, "docs.json")));
+const navSlugs = [];
+const walkMenu = (items = []) => {
+  for (const item of items) {
+    if (typeof item === "string") navSlugs.push(item);
+    else if (item?.slug) navSlugs.push(item.slug);
+    else if (item?.type === "submenu") walkMenu(item.items);
+  }
+};
+for (const group of manifest.menu || []) walkMenu(group.items);
 
-const pages = walk(CONTENT, (file) => file.endsWith(".mdx") || file.endsWith(".md"));
-for (const page of pages) {
-  const rel = relative(CONTENT, page).replace(/\\/g, "/").replace(/\.(mdx?|md)$/, "");
-  const htmlRel = rel === "index" ? "index.html" : `${rel}/index.html`;
-  if (!existsSync(join(DIST, htmlRel))) {
-    fail(`Docs page was not generated: ${rel} -> ${htmlRel}`);
+for (const slug of navSlugs) {
+  if (!pages.includes(slug)) fail(`docs.json lists missing page: ${slug}`);
+}
+for (const slug of pages) {
+  if (!navSlugs.includes(slug)) fail(`Doc page is not listed in docs.json: ${slug}`);
+}
+
+for (const slug of pages) {
+  if (!existsSync(join(DIST, `${slug}/index.html`))) {
+    fail(`Docs page was not generated: ${slug} -> ${slug}/index.html`);
+  }
+  if (!existsSync(join(DIST, `${slug}.md`))) {
+    fail(`Docs markdown export was not generated: ${slug}.md`);
   }
 }
 
@@ -109,8 +125,7 @@ for (const required of [
   "favicon.svg",
   "llms.txt",
   "llms-full.txt",
-  "llms-small.txt",
-  "index.md",
+  "search-index.json",
   "features.md",
   "guides/graded-exercises.md",
   "fixtures/ecommerce.json",
@@ -118,7 +133,6 @@ for (const required of [
   "fixtures/bike-rentals.json",
   "fixtures/food-delivery.json",
   "fixtures/chinook.json",
-  "pagefind/pagefind-entry.json",
 ]) {
   if (!existsSync(join(DIST, required))) fail(`Missing build asset: dist/${required}`);
 }
@@ -133,6 +147,10 @@ if (standaloneHtml && !standaloneHtml.includes("standalone.js")) {
   fail("dist/standalone.html missing standalone bundle reference");
 }
 
+const llmsTxt = existsSync(join(DIST, "llms.txt")) ? read(join(DIST, "llms.txt")) : "";
+if (llmsTxt && !llmsTxt.includes(`${BASE}guides/graded-exercises.md`)) {
+  fail("dist/llms.txt is missing the base-prefixed docs list");
+}
 if (existsSync(join(DIST, "llms-full.txt"))) {
   const llmsFull = read(join(DIST, "llms-full.txt"));
   if (!llmsFull.includes("Creating graded exercises")) {
@@ -140,18 +158,40 @@ if (existsSync(join(DIST, "llms-full.txt"))) {
   }
 }
 
-const gradedHtmlPath = join(DIST, "guides", "graded-exercises", "index.html");
-if (existsSync(gradedHtmlPath)) {
-  const gradedHtml = read(gradedHtmlPath);
-  if (!gradedHtml.includes('rel="alternate"') || !gradedHtml.includes("type=\"text/markdown\"")) {
-    fail("dist/guides/graded-exercises/index.html is missing the markdown alternate link");
-  }
-  if (!gradedHtml.includes("page-actions-trigger")) {
-    fail("Page Actions dropdown was not rendered on docs pages");
+const searchIndexPath = join(DIST, "search-index.json");
+if (existsSync(searchIndexPath)) {
+  const index = JSON.parse(read(searchIndexPath));
+  const paths = (index.documents || []).map((doc) => doc.path);
+  if (!paths.length) fail("dist/search-index.json has no documents");
+  for (const path of paths) {
+    if (!path.startsWith(BASE)) fail(`search index path missing base prefix: ${path}`);
   }
 }
 
-/* ── 3. Internal link and asset check ───────────────────────────────── */
+const gradedHtmlPath = join(DIST, "guides", "graded-exercises", "index.html");
+if (existsSync(gradedHtmlPath)) {
+  const gradedHtml = read(gradedHtmlPath);
+  if (!gradedHtml.includes('rel="alternate"') || !gradedHtml.includes('type="text/markdown"')) {
+    fail("dist/guides/graded-exercises/index.html is missing the markdown alternate link");
+  }
+  if (!gradedHtml.includes(`data-md-url="${BASE}guides/graded-exercises.md"`)) {
+    fail("dist/guides/graded-exercises/index.html is missing the Copy page markdown URL");
+  }
+  if (!gradedHtml.includes(`href="${BASE}standalone.html"`)) {
+    fail("dist/guides/graded-exercises/index.html is missing the Open Playground link");
+  }
+  if (!gradedHtml.includes(`href="https://udit-001.github.io${BASE}llms.txt"`)) {
+    fail("dist/guides/graded-exercises/index.html llms.txt link is missing the base path");
+  }
+  if (!/<link rel="stylesheet" href="\/sql-workbench\/_astro\//.test(gradedHtml)) {
+    fail("dist/guides/graded-exercises/index.html is missing the theme stylesheet");
+  }
+}
+
+const landingHtml = existsSync(join(DIST, "index.html")) ? read(join(DIST, "index.html")) : "";
+if (landingHtml && !landingHtml.includes("Real SQL. Right in your browser.")) {
+  fail("dist/index.html is not the landing page");
+}
 
 const htmlFiles = walk(DIST, (file) => file.endsWith(".html"));
 const idCache = new Map();
@@ -194,7 +234,9 @@ function resolveTarget(pageFile, rawUrl) {
 }
 
 for (const page of htmlFiles) {
-  const html = read(page);
+  // Inline scripts carry template HTML (e.g. `<a href="${...}">`) that is not
+  // a real link until the script runs; scan only markup outside script bodies.
+  const html = read(page).replace(/(<script\b[^>]*>)[\s\S]*?(<\/script>)/gi, "$1$2");
   const urls = new Set();
   for (const m of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) urls.add(m[1]);
   for (const raw of urls) {
@@ -204,13 +246,11 @@ for (const page of htmlFiles) {
       }
       continue;
     }
-    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw)) continue; // external, mailto, data, etc.
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw)) continue;
     const result = resolveTarget(page, raw);
     if (result.bad) fail(`${relative(DIST, page)}: ${raw} — ${result.bad}`);
   }
 }
-
-/* ── Result ─────────────────────────────────────────────────────────── */
 
 if (failures.length) {
   console.error("docs check failed:");
@@ -221,5 +261,5 @@ if (failures.length) {
 console.log(
   `docs check ok: ${pages.length} pages, ${htmlFiles.length} HTML files, ` +
     `${tokens.size} tokens, ${parts.size} parts, ${attrs.size} attributes, ` +
-    `${methods.size} members, ${events.size} events, links + search index valid`,
+    `${methods.size} members, ${events.size} events, links + AI exports valid`,
 );

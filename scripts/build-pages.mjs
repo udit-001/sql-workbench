@@ -1,13 +1,3 @@
-// Assembles the GitHub Pages site in root dist/ from two independent builds:
-//
-//   1. the docs-site Astro Starlight app (static output in docs-site/dist)
-//   2. the released single-file component artifact in dist/sql-workbench.js
-//
-// The component/standalone/fixtures are staged into docs-site/public by
-// scripts/prepare-docs-assets.mjs, which is invoked by `docs-site`'s build
-// script. This orchestrator only preserves the downloaded release artifact
-// and swaps the docs output into dist/. The component build and release
-// workflow are untouched.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -34,7 +24,7 @@ if (!existsSync(join(DOCS, "node_modules"))) {
   process.exit(1);
 }
 
-console.log("[build-pages] building docs-site (Astro Starlight)…");
+console.log("[build-pages] building docs-site (Astro ReallySimpleDocs)…");
 execFileSync("npm", ["--prefix", "docs-site", "run", "build"], {
   cwd: ROOT,
   stdio: "inherit",
@@ -45,7 +35,6 @@ if (!existsSync(join(DOCS_OUT, "index.html"))) {
   process.exit(1);
 }
 
-// Preserve the downloaded release artifact while clearing stale docs output.
 for (const entry of readdirSync(DIST)) {
   if (entry === "sql-workbench.js") continue;
   rmSync(join(DIST, entry), { recursive: true, force: true });
@@ -53,8 +42,6 @@ for (const entry of readdirSync(DIST)) {
 
 cpSync(DOCS_OUT, DIST, { recursive: true, force: true });
 
-// docs-site/public staged a copy of sql-workbench.js; it is identical to the
-// root artifact, but assert the deployed file is present.
 if (!existsSync(COMPONENT)) {
   console.error("[build-pages] dist/sql-workbench.js disappeared during assembly.");
   process.exit(1);

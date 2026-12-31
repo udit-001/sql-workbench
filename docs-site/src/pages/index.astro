@@ -1,0 +1,119 @@
+---
+import PageLayout from "../layouts/PageLayout.astro";
+import WorkbenchDemo from "../components/WorkbenchDemo.astro";
+import { Code } from "reallysimpledocs/components";
+import { withBase } from "../lib/url";
+
+const embedSnippet = `<script type="module"
+        src="https://cdn.jsdelivr.net/gh/udit-001/sql-workbench@v0.9.0/dist/sql-workbench.js"></script>
+
+<sql-workbench namespace="my-app" dataset="ecommerce" style="display:block;height:560px"></sql-workbench>`;
+---
+
+<PageLayout
+  title="SQL Workbench — Real SQL in your browser"
+  description="An embeddable SQL practice environment for interactive lessons, exercises, and hands-on learning."
+>
+  <section class="landing-hero">
+    <h1>Real SQL. Right in your browser.</h1>
+    <p class="landing-tagline">
+      An embeddable SQL practice environment for interactive lessons, exercises, and hands-on
+      learning. Real SQLite runs in the browser with graded exercises, CSV imports, schema tools,
+      and a run journal.
+    </p>
+    <div class="landing-actions">
+      <a class="btn" data-variant="primary" data-size="lg" href={withBase("standalone.html")} target="_blank" rel="noopener noreferrer">
+        Open the standalone playground
+      </a>
+      <a class="btn" data-variant="secondary" data-size="lg" href={withBase("getting-started/first-workbench/")}>
+        Build your first workbench
+      </a>
+    </div>
+    <p class="landing-lede">
+      The standalone playground opens the complete SQL environment directly in your browser.
+      It needs no installation and no account.
+    </p>
+  </section>
+
+  <section class="landing-section typeset">
+    <h2>Try it live</h2>
+    <p>
+      This is the real component running on this page, not a screenshot. Write a query, press
+      <kbd>Ctrl</kbd>+<kbd>Enter</kbd>, open the schema panel, or click a table column to insert it.
+    </p>
+  </section>
+
+  <WorkbenchDemo
+    dataset="ecommerce"
+    name="landing"
+    height="540px"
+    sql={`SELECT c.name, COUNT(o.id) AS orders
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+GROUP BY c.id
+ORDER BY orders DESC;`}
+  />
+
+  <section class="landing-section typeset">
+    <h2>Add it to any page</h2>
+    <p>
+      One module script and one custom element. The bundle carries SQLite, its worker, and all
+      styles, and makes no side requests for the engine.
+    </p>
+  </section>
+
+  <Code lang="html" title="index.html" code={embedSnippet} />
+
+  <section class="landing-section typeset">
+    <p>
+      <a href={withBase("getting-started/installation/")}>Install SQL Workbench</a> to use a pinned
+      CDN release or self-host the single <code>sql-workbench.js</code> file. The component is
+      framework-agnostic: it is a standard custom element that works in plain HTML, React, Vue,
+      Svelte, and static lessons.
+    </p>
+
+    <h2>What you get</h2>
+    <ul>
+      <li><strong>A real SQLite engine</strong> — run joins, CTEs, window functions, transactions, and schema changes against an in-memory database in a dedicated Web Worker.</li>
+      <li><strong>Graded exercises</strong> — pass expected result rows in <code>test</code>; <strong>Check answer</strong> grades the result, not the query text.</li>
+      <li><strong>Bundled data and CSV imports</strong> — start from five teaching datasets or drop your own CSV files and query them as tables.</li>
+      <li><strong>Schema and diagram views</strong> — browse tables and columns, insert identifiers, and inspect foreign-key relationships.</li>
+      <li><strong>A practice journal</strong> — record runs, checks, imports, and resets; listen for events or export a Markdown practice log.</li>
+      <li><strong>Card mode and theming</strong> — drop the chrome for lesson drills, and follow the host page's theme or override a small set of <code>--wb-*</code> tokens.</li>
+    </ul>
+
+    <h2>Common tasks</h2>
+    <ul>
+      <li><a href={withBase("guides/embedding/")}>Embed a workbench in a lesson or website</a></li>
+      <li><a href={withBase("guides/graded-exercises/")}>Create graded exercises</a></li>
+      <li><a href={withBase("guides/loading-datasets/")}>Load a dataset or author your own fixture</a></li>
+      <li><a href={withBase("guides/importing-csv/")}>Import CSV files</a></li>
+      <li><a href={withBase("guides/customizing-appearance/")}>Customize colors and layout</a></li>
+      <li><a href={withBase("guides/tracking-learner-activity/")}>Track learner activity</a></li>
+      <li><a href={withBase("reference/attributes/")}>Read the API reference</a></li>
+    </ul>
+  </section>
+
+  <section class="landing-section">
+    <div class="alert" data-variant="info">
+      <h3>Prefer a full SQL environment?</h3>
+      <section>
+        <p>
+          The <a href={withBase("standalone.html")} target="_blank" rel="noopener noreferrer">standalone playground</a>{" "}
+          includes a full-height workbench and a dataset picker. Bookmark it for quick practice;
+          use an embed when SQL is part of a lesson or application.
+        </p>
+      </section>
+    </div>
+  </section>
+
+  <section class="landing-section typeset">
+    <h2>Open source</h2>
+    <p>
+      SQL Workbench is developed in the{" "}
+      <a href="https://github.com/udit-001/sql-workbench" target="_blank" rel="noopener noreferrer">udit-001/sql-workbench repository</a>.
+      Release builds are published as a single-file artifact on{" "}
+      <a href="https://github.com/udit-001/sql-workbench/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.
+    </p>
+  </section>
+</PageLayout>

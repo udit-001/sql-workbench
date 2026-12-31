@@ -1,0 +1,15 @@
+---
+import PageLayout from "../layouts/PageLayout.astro";
+import { withBase } from "../lib/url";
+---
+
+<PageLayout title="Page not found — SQL Workbench" description="The page you requested does not exist." noindex>
+  <section class="landing-hero">
+    <h1>Page not found</h1>
+    <p class="landing-tagline">The page you requested does not exist. Try the docs or open the playground.</p>
+    <div class="landing-actions">
+      <a class="btn" data-variant="primary" data-size="lg" href={withBase("getting-started/installation/")}>Read the docs</a>
+      <a class="btn" data-variant="secondary" data-size="lg" href={withBase("standalone.html")}>Open Playground</a>
+    </div>
+  </section>
+</PageLayout>

@@ -1,0 +1,5 @@
+---
+// Astro 7 does not inject ReallySimpleDocs' page-ssr stylesheet for injected
+// routes, so the docs pages import it from the configured Head component.
+import "virtual:reallysimpledocs/styles.css";
+---

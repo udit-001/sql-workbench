@@ -1,0 +1,166 @@
+---
+title: Loading datasets
+description: Use the bundled datasets, author a fixture JSON file, and switch or clear datasets at runtime.
+---
+
+import WorkbenchDemo from '../../src/components/WorkbenchDemo.astro';
+
+A dataset seeds the bench with tables and rows. SQL Workbench ships five teaching datasets and
+loads any fixture JSON that follows the v1 shape.
+
+## What you will accomplish
+
+Boot a bench with a bundled or custom dataset, create your own fixture, and switch datasets
+without a page reload.
+
+## Prerequisites
+
+- A working embed or the standalone playground.
+- For a custom dataset, a JSON file served over HTTP(S).
+
+## Bundled datasets
+
+| Slug | Tables | Content and practice focus |
+| --- | --- | --- |
+| `bookshop` | 2 | 64 books, 28 authors. First `SELECT`, `WHERE`, `ORDER BY`, `LIKE`, `IS NULL`. |
+| `ecommerce` | 4 | `customers`, `products`, `orders`, `order_items`. Joins and grouping. |
+| `bike-rentals` | 3 | 727 rentals across 16 stations. `JOIN`, `LEFT JOIN`, `GROUP BY`, `HAVING`, self-join, `strftime` grouping. |
+| `food-delivery` | 4 | 586 orders over a year. `strftime`, `CASE WHEN`, subqueries, CTEs, window functions, `COALESCE`. |
+| `chinook` | 11 | A real music-store schema with artists, albums, tracks, customers, invoices. |
+
+The standalone playground includes a dataset picker with these five samples plus **No sample
+data**. You can also open the standalone playground with a dataset preselected:
+
+```text
+https://udit-001.github.io/sql-workbench/standalone.html?dataset=bookshop
+```
+
+## Dataset references
+
+`dataset` accepts two forms:
+
+- **Bare slug** — `dataset="ecommerce"` fetches `fixtures/ecommerce.json` relative to the current
+  page URL. Use this on the site root or on the standalone page.
+- **Location** — `dataset="/datasets/books.json"` or
+  `dataset="https://example.com/books.json"` fetches that URL verbatim. This is the form for
+  nested pages and host-owned storage.
+
+The bench identifies the dataset by the reference's last path segment minus `.json` (or the slug
+itself) and requires the fixture's `id` field to match.
+
+## Author a fixture
+
+Create a JSON file named after its `id`. For example, `fixtures/reading-list.json`:
+
+```json title="fixtures/reading-list.json"
+{
+  "id": "reading-list",
+  "kind": "sqlite-dataset",
+  "version": 1,
+  "title": "Reading list",
+  "description": "A small list of books to read.",
+  "reset": {
+    "sql": "CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, pages INTEGER);\nINSERT INTO books (title, pages) VALUES ('Database Internals', 376), ('The Pragmatic Programmer', 352);"
+  }
+}
+```
+
+Use it with a bare slug if the fixture sits at `fixtures/reading-list.json` relative to the page:
+
+```html
+<sql-workbench dataset="reading-list" namespace="reading-list-demo"></sql-workbench>
+```
+
+Or point at its exact path:
+
+```html
+<sql-workbench dataset="/datasets/reading-list.json"></sql-workbench>
+```
+
+The fixture fields:
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | Yes | Lowercase letters, digits, and hyphens. Must match the filename stem. |
+| `kind` | Yes | Must be `"sqlite-dataset"`. |
+| `version` | Yes | Must be `1`. |
+| `title` | Yes | Non-empty human-readable title shown in the dataset chip. |
+| `description` | No | Short description of the dataset. |
+| `reset.sql` | Yes | Seed script executed on every load and reset. |
+| `encoding` | No | Not allowed. Seeds must be plain readable SQL, never base64. |
+
+If loading fails, the bench shows the fixture error in the results area. The full validation
+rules are in [Datasets and fixtures](/sql-workbench/concepts/datasets-and-fixtures/).
+
+## Live example
+
+<WorkbenchDemo
+  dataset="bookshop"
+  name="dataset-demo"
+  height="460px"
+  sql="SELECT title, published_year FROM books ORDER BY published_year LIMIT 5;"
+/>
+
+## Switch datasets at runtime
+
+Call `setDataset(ref)` to fetch and load a dataset without a page reload:
+
+```js
+const bench = document.querySelector("sql-workbench");
+
+try {
+  const id = await bench.setDataset("bike-rentals");
+  console.log("loaded", id);
+} catch (error) {
+  console.error(error.message); // FixtureError; current dataset is unchanged
+}
+```
+
+Before switching, the bench fetches and validates the target fixture. If the learner has changed
+data, edited SQL, or imported tables, a confirmation dialog lists what will be lost. If the
+learner cancels, the promise resolves to the current dataset id and nothing changes. If they
+confirm, imported tables are discarded, the new fixture seeds the database, any loaded problem
+is cleared, the editor receives a starter query, and a `dataset-reset` event is journaled.
+
+`reset()` restores the current dataset's original seed data and restores its saved CSV imports.
+It is a no-op when the data is already fresh.
+
+## Clear to an empty database
+
+`clearDataset()` replaces the current dataset with an empty database after the same confirmation
+step. It resolves `true` when switched and `false` when cancelled.
+
+```js
+const cleared = await bench.clearDataset();
+if (cleared) {
+  console.log("empty database ready");
+}
+```
+
+The journal keeps its events; imported tables for the previous dataset are discarded, and the
+element's `dataset` attribute is removed.
+
+## Standalone URL selection
+
+On the standalone page, `?dataset=<slug>` preselects a bundled dataset. The query string accepts
+only a bare slug matching lowercase letters, digits, and hyphens. Anything else is ignored and a
+visible note explains the problem. A host-owned path or URL is accepted only as an authored
+`dataset` attribute, never from the query string. The legacy `?fixture=` param remains accepted
+as an alias but `?dataset=` is preferred.
+
+## Notes and limitations
+
+- `reset.sql` runs on every load and reset. Keep it idempotent and self-contained.
+- Seeds are plain text SQL. Large fixtures are slower to seed than small ones; CSV import is
+  better for user data.
+- Changing the `dataset` attribute after the element connects does not reload it. Use
+  `setDataset()` or `clearDataset()`.
+- Imported tables belong to the currently loaded dataset and are never replayed into another
+  dataset.
+
+## Related
+
+- [Datasets and fixtures](/sql-workbench/concepts/datasets-and-fixtures/)
+- [Importing CSV files](/sql-workbench/guides/importing-csv/)
+- [JavaScript methods](/sql-workbench/reference/methods/)
+- [Dataset troubleshooting](/sql-workbench/troubleshooting/dataset-issues/)

@@ -1,0 +1,111 @@
+---
+title: Your first workbench
+description: Build a working embedded SQL Workbench in a few minutes and run your first query against a bundled dataset.
+---
+
+import WorkbenchDemo from '../../src/components/WorkbenchDemo.astro';
+
+This tutorial builds a complete page with a live SQL workbench, loads the E-commerce dataset, runs
+a query, and checks the result.
+
+## What you will build
+
+A static HTML page with a full-mode SQL Workbench. The bench boots with four tables (`customers`,
+`products`, `orders`, `order_items`), shows a starter query, and lets you edit the page's data.
+
+## Before you start
+
+You need the component script from [Installation](/sql-workbench/getting-started/installation/). If you want to
+use the bundled `ecommerce` dataset, copy `public/fixtures/ecommerce.json` into `fixtures/` next to
+your page.
+
+## Step by step
+
+1. **Create a page with a sized host element.** The custom element is `display: inline` by
+   default, so give it an explicit block display and height.
+
+   ```html title="index.html"
+   <!doctype html>
+   <html lang="en">
+     <head>
+       <meta charset="UTF-8" />
+       <meta name="viewport" content="width=device-width, initial-scale=1" />
+       <title>SQL practice</title>
+       <script type="module"
+               src="https://cdn.jsdelivr.net/gh/udit-001/sql-workbench@v0.9.0/dist/sql-workbench.js"></script>
+     </head>
+     <body>
+       <main>
+         <h1>Practice SQL</h1>
+         <sql-workbench
+           namespace="lesson-1"
+           dataset="ecommerce"
+           style="display:block;height:620px"
+         ></sql-workbench>
+       </main>
+     </body>
+   </html>
+   ```
+
+2. **Run the starter query.** Open the page and press **Ctrl+Enter** or **Cmd+Enter**. The
+   dataset's first table is prefilled as a starter query, so the results pane should show rows
+   from `customers`, `products`, or another table in the dataset. The status bar reports the row
+   count and execution time.
+
+3. **Explore the schema.** Click a table in the Schema panel to expand its columns. Click a
+   column name to insert it into the editor. Open the **Diagram** tab to see the foreign-key
+   relationships between `orders`, `order_items`, `customers`, and `products`.
+
+4. **Try a join.**
+
+   ```sql
+   SELECT c.name, COUNT(o.id) AS order_count
+   FROM customers c
+   LEFT JOIN orders o ON o.customer_id = c.id
+   GROUP BY c.id
+   ORDER BY order_count DESC;
+   ```
+
+   Run the query. You should see one row per customer, including customers with zero orders.
+
+5. **Save your practice.** Every run lands in the **History** tab. Use **Export Markdown** to copy
+   a day-grouped log of your queries, or listen for `workbench-event` from the host page.
+
+## Live example
+
+This page embeds the same component. Run the query, then change it and run again.
+
+<WorkbenchDemo
+  dataset="ecommerce"
+  name="first-workbench"
+  height="480px"
+  sql={`SELECT c.name, COUNT(o.id) AS order_count
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+GROUP BY c.id
+ORDER BY order_count DESC;`}
+/>
+
+## Expected result
+
+- The bench boots without a setup error and shows the dataset chip `E-commerce · sample data`.
+- The starter query runs and returns a table of results.
+- **Reset data** becomes available after a query that changes data; read-only `SELECT` runs leave
+  the original data fresh.
+- Reloading the page restores your unfinished editor draft, the journal, and imported CSVs.
+
+## Notes and limitations
+
+- Bare dataset slugs resolve relative to the page URL. A page at `/lessons/one/` requesting
+  `dataset="ecommerce"` fetches `/lessons/one/fixtures/ecommerce.json`. Use a root-relative path
+  or absolute URL when your page is nested.
+- The bench must be served over HTTP(S); `file://` pages cannot reliably load module scripts or
+  fetch fixture JSON.
+- Imported CSVs are stored per dataset and are not included when grading against the original seed
+  data. See [Grading model](/sql-workbench/concepts/grading-model/).
+
+## Related
+
+- [Basic configuration](/sql-workbench/getting-started/configuration/)
+- [Embedding in a website](/sql-workbench/guides/embedding/)
+- [Open the standalone playground](https://udit-001.github.io/sql-workbench/standalone.html)

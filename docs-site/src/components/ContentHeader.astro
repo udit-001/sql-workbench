@@ -1,0 +1,27 @@
+---
+const base = import.meta.env.BASE_URL;
+---
+
+<nav class="flex items-center gap-2">
+  <a
+    class="btn"
+    data-variant="ghost"
+    data-size="sm"
+    href="https://github.com/udit-001/sql-workbench"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    GitHub
+  </a>
+  <a
+    class="btn"
+    data-variant="outline"
+    data-size="sm"
+    href={`${base}standalone.html`}
+    target="_blank"
+    rel="noopener noreferrer"
+    title="Open the full SQL Workbench playground in a new tab"
+  >
+    Open Playground
+  </a>
+</nav>

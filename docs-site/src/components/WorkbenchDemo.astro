@@ -1,7 +1,4 @@
 ---
-// Live demo of the real <sql-workbench> component. The docs site only
-// consumes the released artifact at <base>/sql-workbench.js and fixture
-// JSON at <base>/fixtures/<slug>.json; no component internals are used.
 interface Props {
   dataset?: string;
   name?: string;
@@ -32,7 +29,6 @@ const base = import.meta.env.BASE_URL;
 const componentUrl = `${base}sql-workbench.js`;
 const fixtureUrl = dataset ? `${base}fixtures/${dataset}.json` : undefined;
 
-// One namespace per page + demo, so demos never share journals or drafts.
 const pageKey = Astro.url.pathname
   .replace(/^\/+|\/+$/g, "")
   .replace(/[^a-z0-9]+/gi, "-")
@@ -74,10 +70,10 @@ const wrapperClass = mode === "card" ? "wb-demo-frame wb-demo-card" : "wb-demo-f
   }
 
   .wb-demo-frame {
-    border: 1px solid var(--sl-color-hairline);
+    border: 1px solid var(--border);
     border-radius: 0.75rem;
     overflow: hidden;
-    background: var(--sl-color-bg);
+    background: var(--background);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
   }
 
@@ -96,11 +92,11 @@ const wrapperClass = mode === "card" ? "wb-demo-frame wb-demo-card" : "wb-demo-f
   .wb-demo-frame :global(sql-workbench:not(:defined)) {
     display: grid !important;
     place-items: center;
-    color: var(--sl-color-gray-3);
-    font-size: var(--sl-text-sm);
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
     background:
       linear-gradient(
-        var(--sl-color-bg-nav) 0 0
+        var(--muted) 0 0
       );
   }
 

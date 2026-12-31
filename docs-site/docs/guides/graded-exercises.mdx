@@ -1,0 +1,156 @@
+---
+title: Creating graded exercises
+description: Turn an embed into a graded SQL problem with a prompt, expected rows, and result-based checking.
+---
+
+import WorkbenchDemo from '../../src/components/WorkbenchDemo.astro';
+
+Use a problem slot when you want the learner to check whether their query produces the expected
+result.
+
+## What you will accomplish
+
+Create an exercise with a prompt, expected rows, and a **Check answer** button, then explore
+richer tests or programmatic problem navigation.
+
+## Prerequisites
+
+- A working embed with a dataset loaded. See [Your first workbench](/sql-workbench/getting-started/first-workbench/).
+- Expected result rows for your test query.
+
+## Step by step
+
+1. **Add `test` and the prompt.** The child text of `<sql-workbench>` is the prompt. The `test`
+   attribute is a JSON array of expected rows aligned to column order.
+
+   ```html
+   <sql-workbench
+     namespace="exercise-group-by"
+     dataset="/fixtures/ecommerce.json"
+     label="Orders per region"
+     concept="group-by"
+     test='[["africa",2],["europe",4],["middle_east",1],["north_america",2],["south_asia",1]]'
+     style="display:block;height:520px"
+   >
+     Count the orders per customer region.
+   </sql-workbench>
+   ```
+
+   Add a `sql` attribute if the learner should start from a partially written query. When `sql`
+   is absent and a dataset is loaded, boot still prefills the dataset-derived starter query
+   (`SELECT * FROM <table> LIMIT 10;`). Programmatic `setProblem()` without `starter` clears the
+   editor.
+
+2. **Let the learner explore with Run.** **Run query** (Ctrl/Cmd+Enter) executes against the
+   learner's working database. Run never grades and never writes a `step` event.
+
+3. **Grade with Check answer.** **Check answer** (Ctrl/Cmd+Shift+Enter) runs the query against a
+   throwaway copy rebuilt from the original seed data and compares the result with `test`. The
+   learner sees a pass or miss verdict with a short reason when it misses.
+
+4. **Use `setProblem()` for multiple problems.** The component never renders a problem list or
+   progression UI. Hosts swap the slot themselves:
+
+   ```js
+   const bench = document.querySelector("sql-workbench");
+
+   bench.setProblem({
+     title: "Most expensive products first",
+     concept: "order-by",
+     prompt: "List product names and prices from most to least expensive.",
+     starter: "SELECT name, list_price\nFROM products\nORDER BY ",
+     test: {
+       rows: [
+         ["Mechanical Keyboard", 129],
+         ["Noise Cancelling Headphones", 249],
+       ],
+       order: true,
+     },
+   });
+   ```
+
+   Call `bench.setProblem(null)` to return to a plain query runner. Presenting a problem is not
+   an attempt, so `setProblem()` is not journaled.
+
+## Live example
+
+Solve the exercise below. Try a wrong query first to see the miss detail, then correct it.
+
+<WorkbenchDemo
+  dataset="ecommerce"
+  name="graded-exercise"
+  mode="card"
+  height="420px"
+  label="Orders per region"
+  concept="group-by"
+  prompt="Count the orders per customer region."
+  test='[["africa",2],["europe",4],["middle_east",1],["north_america",2],["south_asia",1]]'
+/>
+
+## Expected result
+
+- **Check answer** appears next to **Run query**.
+- A correct result shows a passed verdict.
+- A wrong result shows a miss verdict with a detail such as a row count or column mismatch.
+- A Check writes a `query` event with `mode: "check"` and a paired `step` event with
+  `outcome: "pass" | "miss"`.
+- If the learner changed the working data before checking, the verdict notes that Check ran
+  against the original data.
+
+## More test options
+
+The `test` attribute accepts an array of rows. The `Problem` object passed to `setProblem()` and
+returned by `loadedProblem` uses the fuller `Expectation` shape:
+
+```js
+bench.setProblem({
+  title: "Detect the typo",
+  concept: "error-messages",
+  prompt: "This query fails. Read the error.",
+  test: { rows: [], error: "no such column" },
+});
+```
+
+| Field | Purpose |
+| --- | --- |
+| `rows` | Expected result rows aligned to selected columns. Required. |
+| `columns` | Optional expected column names, in order. |
+| `order` | Set `true` to require the same row order. Default `false`. |
+| `error` | When set, the query must fail with an error containing this text. Case-sensitive substring match. |
+
+## Grade programmatically
+
+Use `runGraded(sql, { actor: "agent" })` for author pre-flight checks or harness integration. It
+behaves like **Check answer**: it runs against the original seed data and returns the verbatim
+outcome plus the verdict.
+
+```js
+const { outcome, verdict } = await bench.runGraded(
+  "SELECT region, COUNT(*) FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY region",
+  { actor: "agent" },
+);
+
+console.log(outcome.kind, verdict?.outcome);
+```
+
+`verdict` is `undefined` when no problem is loaded. A blank query rejects with
+`"blank query — nothing to run"`.
+
+## Notes and limitations
+
+- The learner is graded on the result, not the SQL text. Any query that produces the expected
+  result passes.
+- Numeric cells compare at the precision written in the expected rows; `NULL` is distinct from
+  empty text. See [Grading model](/sql-workbench/concepts/grading-model/).
+- Check runs against the original seed data only; learner-imported CSV tables are not present in
+  the Check database.
+- An invalid `test` attribute surfaces a boot error naming the attribute instead of failing
+  silently.
+- With no problem loaded, **Check answer** is hidden and `runGraded()` returns only the outcome.
+
+## Related
+
+- [Grading model](/sql-workbench/concepts/grading-model/)
+- [Tracking learner activity](/sql-workbench/guides/tracking-learner-activity/)
+- [Starter queries](/sql-workbench/guides/starter-queries/)
+- [Events](/sql-workbench/reference/events/)

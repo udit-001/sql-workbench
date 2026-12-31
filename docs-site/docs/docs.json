@@ -1,0 +1,69 @@
+{
+  "menu": [
+    {
+      "type": "group",
+      "label": "Overview",
+      "items": [
+        { "label": "Home", "url": "/sql-workbench/", "icon": "house" },
+        { "slug": "features", "icon": "list" }
+      ]
+    },
+    {
+      "type": "group",
+      "label": "Getting started",
+      "items": [
+        { "slug": "getting-started/installation", "label": "Installation", "icon": "download" },
+        { "slug": "getting-started/first-workbench", "label": "Your first workbench", "icon": "play" },
+        { "slug": "getting-started/configuration", "label": "Basic configuration", "icon": "settings" }
+      ]
+    },
+    {
+      "type": "group",
+      "label": "Guides",
+      "items": [
+        { "slug": "guides/embedding", "label": "Embedding in a website", "icon": "code" },
+        { "slug": "guides/graded-exercises", "label": "Creating graded exercises", "icon": "check" },
+        { "slug": "guides/loading-datasets", "label": "Loading datasets", "icon": "database" },
+        { "slug": "guides/importing-csv", "label": "Importing CSV files", "icon": "upload" },
+        { "slug": "guides/starter-queries", "label": "Configuring starter queries", "icon": "file-text" },
+        { "slug": "guides/customizing-appearance", "label": "Customizing appearance", "icon": "palette" },
+        { "slug": "guides/tracking-learner-activity", "label": "Tracking learner activity", "icon": "activity" },
+        { "slug": "guides/card-mode", "label": "Card mode", "icon": "layout-grid" }
+      ]
+    },
+    {
+      "type": "group",
+      "label": "Concepts",
+      "items": [
+        { "slug": "concepts/sql-execution", "label": "SQL execution", "icon": "database" },
+        { "slug": "concepts/datasets-and-fixtures", "label": "Datasets and fixtures", "icon": "files" },
+        { "slug": "concepts/grading-model", "label": "Grading model", "icon": "check" },
+        { "slug": "concepts/data-isolation", "label": "Data isolation", "icon": "shield" },
+        { "slug": "concepts/storage-and-persistence", "label": "Storage and persistence", "icon": "hard-drive" },
+        { "slug": "concepts/errors-and-validation", "label": "Errors and validation", "icon": "circle-alert" }
+      ]
+    },
+    {
+      "type": "group",
+      "label": "API reference",
+      "items": [
+        { "slug": "reference/attributes", "label": "HTML attributes", "icon": "code" },
+        { "slug": "reference/methods", "label": "JavaScript methods", "icon": "braces" },
+        { "slug": "reference/events", "label": "Events", "icon": "radio" },
+        { "slug": "reference/css-custom-properties", "label": "CSS custom properties", "icon": "palette" },
+        { "slug": "reference/css-parts", "label": "CSS parts", "icon": "frame" },
+        { "slug": "reference/configuration", "label": "Configuration", "icon": "settings" }
+      ]
+    },
+    {
+      "type": "group",
+      "label": "Troubleshooting",
+      "items": [
+        { "slug": "troubleshooting/common-errors", "label": "Common errors", "icon": "circle-alert" },
+        { "slug": "troubleshooting/dataset-issues", "label": "Dataset issues", "icon": "database" },
+        { "slug": "troubleshooting/import-issues", "label": "Import issues", "icon": "upload" },
+        { "slug": "troubleshooting/faq", "label": "FAQ", "icon": "message-circle" }
+      ]
+    }
+  ]
+}

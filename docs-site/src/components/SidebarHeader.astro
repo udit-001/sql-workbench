@@ -1,0 +1,18 @@
+---
+const { site } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const logo = site.logo?.url;
+---
+
+<a href={base} class="btn w-full justify-start" data-variant="ghost" data-size="lg">
+  {
+    logo && (
+      <div class="flex aspect-square size-8 items-center justify-center rounded-lg">
+        <img src={logo} alt="" class="size-6" />
+      </div>
+    )
+  }
+  <div class="grid flex-1 text-left text-sm leading-tight">
+    <span class="truncate font-semibold">{site.title}</span>
+  </div>
+</a>

@@ -1,0 +1,64 @@
+---
+import "virtual:reallysimpledocs/styles.css";
+import basecoatJsUrl from "basecoat-css/all.min?url";
+import { withBase } from "../lib/url";
+
+interface Props {
+  title: string;
+  description: string;
+  noindex?: boolean;
+}
+
+const { title, description, noindex = false } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const siteOrigin = "https://udit-001.github.io";
+const canonical = new URL(Astro.url.pathname, siteOrigin).href;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="icon" type="image/svg+xml" href={withBase("favicon.svg")} />
+    {!noindex && <link rel="canonical" href={canonical} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={`${siteOrigin}${withBase("og-image.png")}`} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      (() => {
+        try {
+          const stored = localStorage.getItem("themeMode");
+          if (stored ? stored === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (_) {}
+      })();
+    </script>
+    <script is:inline src={basecoatJsUrl}></script>
+  </head>
+  <body class="min-h-screen bg-background text-foreground">
+    <header class="sticky top-0 z-30 border-b bg-background">
+      <div class="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4">
+        <a href={base} class="btn" data-variant="ghost" data-size="sm">
+          <img src={withBase("favicon.svg")} alt="" class="size-5" />
+          <span class="font-semibold">SQL Workbench</span>
+        </a>
+        <nav class="flex items-center gap-2">
+          <a class="btn" data-variant="ghost" data-size="sm" href={withBase("getting-started/installation/")}>Docs</a>
+          <a class="btn" data-variant="ghost" data-size="sm" href="https://github.com/udit-001/sql-workbench" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="btn" data-variant="outline" data-size="sm" href={withBase("standalone.html")} target="_blank" rel="noopener noreferrer">Open Playground</a>
+        </nav>
+      </div>
+    </header>
+    <main class="mx-auto w-full max-w-5xl px-4">
+      <slot />
+    </main>
+  </body>
+</html>
