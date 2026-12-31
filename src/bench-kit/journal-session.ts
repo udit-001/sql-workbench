@@ -35,6 +35,7 @@ export function createJournalSession(options: JournalSessionOptions): JournalSes
 
   const attempts = createAttemptRecorder({
     write: recordEvent,
+    recent: async () => (await journalPromise).list(),
     id: () => crypto.randomUUID(),
     now: () => Date.now(),
     fixture: () => options.datasetId(),

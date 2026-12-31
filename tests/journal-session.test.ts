@@ -113,6 +113,18 @@ describe("JournalSession", () => {
     expect(ctx.view.refresh).toHaveBeenCalledTimes(3);
   });
 
+  it("a repeated identical Run leaves the journal and history view untouched", async () => {
+    const journal = new MemoryJournal();
+    const ctx = setup(journal);
+
+    await ctx.session.attempts.run("SELECT 1;", okOutcome, "learner");
+    await ctx.session.attempts.run("SELECT 1;", okOutcome, "learner");
+
+    expect(await journal.list()).toHaveLength(1);
+    expect(ctx.view.refresh).toHaveBeenCalledTimes(1);
+    expect(ctx.onEvent).toHaveBeenCalledTimes(1);
+  });
+
   it("refreshes history on demand, recomputes labels, and lists events newest-first", async () => {
     const journal = new MemoryJournal();
     const ctx = setup(journal);
