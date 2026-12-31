@@ -89,7 +89,7 @@ export async function loadRelations(engine: Engine): Promise<Relation[]> {
 }
 
 /** Double-quoted SQL identifier, internal quotes doubled. */
-function quoteIdent(name: string): string {
+export function quoteIdent(name: string): string {
   return `"${name.replace(/"/g, '""')}"`;
 }
 

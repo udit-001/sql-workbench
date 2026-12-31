@@ -223,6 +223,17 @@ button:active {
 .tbl-toggle:hover {
   background: var(--wb-surface);
 }
+.tbl-view {
+  flex: none;
+  font-size: 0.68rem;
+  color: var(--wb-muted);
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+.tbl-view:hover {
+  color: var(--wb-accent);
+  background: var(--wb-surface);
+}
 /* Imported filenames can be arbitrarily long even after sanitising —
    the name shrinks and ellipses instead of pushing the count badge
    (and the ✕ for "yours" tables) out of the 230px sidebar. */
@@ -1104,6 +1115,19 @@ table.grid {
   overflow: auto;
   margin-bottom: 14px;
   max-height: 200px;
+}
+.preview-modal {
+  width: min(820px, 94vw);
+}
+.preview-data {
+  max-height: min(60vh, 520px);
+  margin-bottom: 0;
+}
+.preview-data:empty {
+  display: none;
+}
+.preview-data .error-panel {
+  margin: 10px;
 }
 table.preview-table {
   border-collapse: collapse;

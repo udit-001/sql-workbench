@@ -29,4 +29,16 @@ describe("BENCH_TEMPLATE contracts", () => {
     expect(BENCH_TEMPLATE).toContain('id="confirm-cancel"');
     expect(BENCH_TEMPLATE).toContain('id="confirm-ok"');
   });
+
+  it("marks the table preview as a labelled dialog with its wiring ids", () => {
+    const previewAt = BENCH_TEMPLATE.indexOf('id="preview-overlay"');
+    expect(previewAt).toBeGreaterThan(BENCH_TEMPLATE.indexOf('id="confirm-overlay"'));
+    const dialog = /<div[^>]*class="modal preview-modal"[^>]*>/.exec(BENCH_TEMPLATE)?.[0] ?? "";
+    expect(dialog).toContain('role="dialog"');
+    expect(dialog).toContain('aria-modal="true"');
+    expect(dialog).toContain('aria-labelledby="preview-title"');
+    for (const id of ["preview-title", "preview-meta", "preview-body", "preview-close"]) {
+      expect(BENCH_TEMPLATE).toContain(`id="${id}"`);
+    }
+  });
 });

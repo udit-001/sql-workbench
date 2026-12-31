@@ -24,6 +24,7 @@ import { createProblemSlot } from "../ui/problem-slot";
 import { createQueryControls } from "../ui/query-controls";
 import { createSchemaView } from "../ui/schema-view";
 import { createSqlEditor } from "../ui/sql-editor";
+import { createTablePreviewModal } from "../ui/table-preview-modal";
 import type { MountOptions, WorkbenchHandle } from "./contracts";
 import { createDatasetController } from "./dataset-controller";
 import { createDraftController } from "./draft-controller";
@@ -134,6 +135,17 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     }
   }
 
+  const tablePreview = createTablePreviewModal(
+    {
+      overlay: $("preview-overlay"),
+      title: $("preview-title"),
+      meta: $("preview-meta"),
+      body: $("preview-body"),
+      closeButton: $<HTMLButtonElement>("preview-close"),
+    },
+    engine,
+  );
+
   const views = createBenchViews({
     host,
     $,
@@ -155,6 +167,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     schemaPanelContainer: $("schema-panel"),
     diagramContainer: $("diagram-pane"),
     insertIdentifier: (identifier) => editor.insertIdentifier(identifier),
+    previewTable: (table) => void tablePreview.open(table),
     findImport: (name) => tables.find(name),
     removeImport: (name) => imports.remove(name),
     getDatasetTitle: () => state.dataset.current.title,
@@ -325,6 +338,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
       views.dispose();
       imports.dispose();
       confirmDialog.dispose();
+      tablePreview.dispose();
       emptyStateView.dispose();
       host.classList.remove("bench", "dragging");
       delete host.dataset.theme;

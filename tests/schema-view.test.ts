@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeDocument, FakeElement, deferred } from "./import-dom";
 import { FakeEngine, errorOutcome, okOutcome } from "../src/bench-kit/fake-engine";
 import type { Outcome } from "../src/bench-kit/engine";
+import type { SchemaTable } from "../src/bench-kit/schema";
 import { createSchemaView } from "../src/ui/schema-view";
 
 const previousDocument = (globalThis as { document?: unknown }).document;
@@ -19,6 +20,16 @@ function containsText(element: unknown, text: string): boolean {
   const el = element as FakeElement;
   if (el.textContent.includes(text)) return true;
   return el.children.some((child) => containsText(child, text));
+}
+
+function findByClass(element: unknown, className: string): FakeElement | null {
+  const el = element as FakeElement;
+  if (el.className.split(/\s+/).includes(className)) return el;
+  for (const child of el.children) {
+    const found = child instanceof FakeElement ? findByClass(child, className) : null;
+    if (found) return found;
+  }
+  return null;
 }
 
 function schemaEngine(nameQuery: (call: number) => Outcome | Promise<Outcome>): FakeEngine {
@@ -42,7 +53,7 @@ function tableNames(...names: string[]): Outcome {
   return okOutcome({ columns: ["name"], rows: names.map((name) => [name]) });
 }
 
-function setup(engine: FakeEngine) {
+function setup(engine: FakeEngine, previewTable: (table: SchemaTable) => void = () => {}) {
   const doc = (globalThis as unknown as { document: FakeDocument }).document;
   const schemaPanelContainer = doc.createElement();
   const diagramContainer = doc.createElement();
@@ -53,6 +64,7 @@ function setup(engine: FakeEngine) {
     schemaPanelContainer: schemaPanelContainer as unknown as HTMLElement,
     diagramContainer: diagramContainer as unknown as HTMLElement,
     insertIdentifier: () => {},
+    previewTable,
     findImport: () => undefined,
     removeImport: () => {},
     getDatasetTitle: () => title,
@@ -121,6 +133,25 @@ describe("SchemaView refresh", () => {
     await pending;
     expect(containsText(ctx.schemaPanelContainer, "Old")).toBe(true);
     expect(containsText(ctx.schemaPanelContainer, "New")).toBe(false);
+  });
+
+  it("passes the previewed table from the panel button to the host", async () => {
+    const previewed: SchemaTable[] = [];
+    const engine = schemaEngine(() => tableNames("orders"));
+    const ctx = setup(engine, (next) => previewed.push(next));
+    await ctx.view.refresh();
+
+    const button = findByClass(ctx.schemaPanelContainer, "tbl-view");
+    expect(button).not.toBeNull();
+    button!.click();
+
+    expect(previewed).toEqual([
+      {
+        name: "orders",
+        rowCount: 1,
+        columns: [{ name: "id", type: "INTEGER", pk: true }],
+      },
+    ]);
   });
 
   it("exposes no raw bypass next to the serialized refresh", () => {

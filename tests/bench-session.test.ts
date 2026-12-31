@@ -68,6 +68,12 @@ interface MockContext {
     ask: MockFn;
     dispose: MockFn;
   };
+  tablePreview: {
+    open: MockFn;
+    close: MockFn;
+    isOpen: MockFn;
+    dispose: MockFn;
+  };
   tables: Array<{ name: string; columns: unknown[] }>;
   fixture?: { id: string; title: string; sql: string };
   fetchError?: unknown;
@@ -108,6 +114,9 @@ vi.mock("../src/ui/csv-imports", () => ({
 }));
 vi.mock("../src/ui/confirm-dialog", () => ({
   createConfirmDialog: () => h.ctx.confirmDialog,
+}));
+vi.mock("../src/ui/table-preview-modal", () => ({
+  createTablePreviewModal: () => h.ctx.tablePreview,
 }));
 vi.mock("../src/bench-kit/schema", () => ({
   loadSchema: vi.fn(async () => h.ctx.tables),
@@ -252,6 +261,12 @@ function setup(opts: MountOptions = {}) {
     },
     confirmDialog: {
       ask: vi.fn(async () => true),
+      dispose: vi.fn(),
+    },
+    tablePreview: {
+      open: vi.fn(async () => {}),
+      close: vi.fn(),
+      isOpen: vi.fn(() => false),
       dispose: vi.fn(),
     },
     tables: [{ name: "Album", columns: [] }],
@@ -524,6 +539,7 @@ describe("bench session", () => {
     expect(ctx.views.dispose).toHaveBeenCalledOnce();
     expect(ctx.imports.dispose).toHaveBeenCalledOnce();
     expect(ctx.confirmDialog.dispose).toHaveBeenCalledOnce();
+    expect(ctx.tablePreview.dispose).toHaveBeenCalledOnce();
     expect(ctx.engine.dispose).toHaveBeenCalledOnce();
     expect(ctx.csv.dispose).toHaveBeenCalledOnce();
     expect(host.classList.remove).toHaveBeenCalledWith("bench", "dragging");

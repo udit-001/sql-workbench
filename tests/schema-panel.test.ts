@@ -338,3 +338,48 @@ describe("SchemaPanel remove-imported-table control", () => {
     expect(confirmRow(blockNamed(container, "orders"))).toBeUndefined();
   });
 });
+
+describe("SchemaPanel preview control", () => {
+  function previewButton(block: FakeElement): FakeElement {
+    return header(block).children.find((child) => child.className === "tbl-view")!;
+  }
+
+  it("calls the preview handler with the table without toggling its columns", () => {
+    const previewed: SchemaTable[] = [];
+    const container = new FakeElement();
+    const panel = new SchemaPanel(
+      container as unknown as HTMLElement,
+      () => {},
+      undefined,
+      (next) => previewed.push(next),
+    );
+    const orders = table("orders");
+    panel.render([orders], "Sample");
+
+    const button = previewButton(blockNamed(container, "orders"));
+    expect(button.type).toBe("button");
+    expect(button.textContent).toBe("Preview");
+    expect(button.attrs.get("aria-label")).toBe("Preview rows in table orders");
+
+    button.click();
+
+    expect(previewed).toEqual([orders]);
+    expect(blockNamed(container, "orders").classList.contains("open")).toBe(true);
+  });
+
+  it("sits beside the remove control on imported tables", () => {
+    const container = new FakeElement();
+    const panel = new SchemaPanel(
+      container as unknown as HTMLElement,
+      () => {},
+      () => {},
+      () => {},
+    );
+    panel.render([table("orders", true)], "Sample");
+    const headerClasses = header(blockNamed(container, "orders")).children.map(
+      (child) => child.className,
+    );
+
+    expect(headerClasses).toEqual(["tbl-toggle", "tbl-view", "col-del"]);
+  });
+});

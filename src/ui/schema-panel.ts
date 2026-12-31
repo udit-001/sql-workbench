@@ -1,4 +1,5 @@
 import type { SchemaTable } from "../bench-kit/schema";
+import { TABLE_PREVIEW_LIMIT } from "../bench-kit/table-preview";
 import { formatCount } from "../bench-kit/format";
 
 type PendingFocus =
@@ -23,6 +24,7 @@ export class SchemaPanel {
     private readonly container: HTMLElement,
     private readonly onInsertColumn: (column: string) => void,
     private readonly onRemoveTable?: (table: string) => void | Promise<void>,
+    private readonly onPreviewTable?: (table: SchemaTable) => void,
   ) {
     this.container.addEventListener("keydown", this.onEscape);
   }
@@ -76,6 +78,7 @@ export class SchemaPanel {
 
       const header = document.createElement("div");
       header.className = "tbl-head";
+      const preview = this.previewButton(table);
       const toggle = document.createElement("button");
       toggle.type = "button";
       toggle.className = "tbl-toggle";
@@ -104,11 +107,11 @@ export class SchemaPanel {
           this.pendingFocus = { key, target: "confirm-cancel" };
           this.render(this.tables, this.datasetTitle);
         });
-        header.append(toggle, remove);
+        header.append(toggle, ...(preview ? [preview] : []), remove);
         if (pendingFocus === "col-del") focusTarget = remove;
       } else {
         toggle.append(chev, name);
-        header.append(toggle);
+        header.append(toggle, ...(preview ? [preview] : []));
       }
       if (pendingFocus === "tbl-toggle") focusTarget = toggle;
 
@@ -161,6 +164,19 @@ export class SchemaPanel {
     if (focusLabel) label.focus();
     this.pendingFocus = null;
     this.syncDocumentEscape();
+  }
+
+  private previewButton(table: SchemaTable): HTMLButtonElement | null {
+    const onPreviewTable = this.onPreviewTable;
+    if (!onPreviewTable) return null;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tbl-view";
+    button.textContent = "Preview";
+    button.title = `Preview first ${TABLE_PREVIEW_LIMIT} rows of ${table.name}`;
+    button.setAttribute("aria-label", `Preview rows in table ${table.name}`);
+    button.addEventListener("click", () => onPreviewTable(table));
+    return button;
   }
 
   private syncDocumentEscape(): void {

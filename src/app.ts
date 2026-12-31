@@ -138,6 +138,19 @@ export const BENCH_TEMPLATE = `
     </footer>
   </div>
 </div>
+
+<div class="overlay" id="preview-overlay">
+  <div class="modal preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+    <header><h2 id="preview-title"></h2></header>
+    <div class="body">
+      <div class="filemeta" id="preview-meta"></div>
+      <div class="preview-wrap preview-data" id="preview-body"></div>
+    </div>
+    <footer>
+      <button type="button" class="ghost" id="preview-close">Close</button>
+    </footer>
+  </div>
+</div>
 `.trim();
 
 export type { MountOptions, WorkbenchHandle, WorkbenchRunOptions } from "./app/contracts";

@@ -141,6 +141,7 @@ export class FakeDocument {
       preventDefault() {
         event.defaultPrevented = true;
       },
+      stopPropagation() {},
     };
     for (const listener of this.listeners.get("keydown") ?? []) {
       listener(event);
