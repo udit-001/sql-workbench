@@ -55,7 +55,8 @@ confirmation when switching datasets. See [Importing CSV files](/sql-workbench/g
 ## Schema and diagram tools
 
 The sidebar lists every table and its columns for the current database, including imported
-tables. Clicking a column inserts its name into the editor. The Diagram tab draws table boxes
+tables. Clicking a column inserts its name into the editor; **Preview** opens the table's first
+100 rows without running a query or touching your results. The Diagram tab draws table boxes
 and foreign-key relationships in a layered layout. On mobile, the bench provides section tabs for
 Schema, Query, Results, Diagram, and History.
 
