@@ -23,7 +23,6 @@ function expectedExports(table: QueryOutcome): Record<
   ExportFormatId,
   { text: string; filename: string; mime: string }
 > {
-  const rows = table.rows.map((row) => row);
   return {
     csv: {
       text: "id,name\n1,Ada\n2,Grace\n",
@@ -41,7 +40,7 @@ function expectedExports(table: QueryOutcome): Record<
       mime: "text/tab-separated-values",
     },
     json: {
-      text: `${JSON.stringify({ columns: table.columns, rowCount: table.rowCount, truncated: table.truncated, rows }, null, 2)}\n`,
+      text: `${JSON.stringify({ columns: table.columns, rowCount: table.rowCount, truncated: table.truncated, rows: table.rows }, null, 2)}\n`,
       filename: "result.json",
       mime: "application/json",
     },
