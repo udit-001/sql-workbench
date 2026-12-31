@@ -23,10 +23,12 @@ export function createDatasetControls(options: DatasetControlsOptions): DatasetC
     showDataset(title) {
       datasetChip.textContent = `${title} · sample data`;
       datasetChip.hidden = false;
+      resetButton.title = `Restore the original ${title} sample data`;
     },
     hideDataset() {
       datasetChip.textContent = "";
       datasetChip.hidden = true;
+      resetButton.title = "Reset to an empty database — saved CSV imports stay";
     },
     setResetBusy(busy) {
       resetButton.disabled = busy;

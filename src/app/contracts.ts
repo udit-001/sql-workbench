@@ -70,19 +70,9 @@ export interface WorkbenchHandle {
       given actor, returns the outcome verbatim plus the step verdict
       (undefined without a problem). */
   runGraded(sql: string, runOpts?: WorkbenchRunOptions): Promise<{ outcome: Outcome; verdict?: StepVerdict }>;
-  /** Restore the current dataset's seed data. */
   reset(): Promise<void>;
-  /** Swap to a different dataset without a page reload: fetch by fixture
-      slug (or a host-owned URL ref, as `dataset` accepts), re-seed, refresh
-      the schema, and reset the editor to a starter query over the new first
-      table. The problem slot is cleared — a graded step only means something
-      against the schema it was written for. Resolves to the fixture id that
-      ended up loaded; rejects with `FixtureError` (plain-language message) if
-      the ref does not resolve, leaving the current dataset untouched. */
   setDataset(ref: string): Promise<string>;
-  /** Replace the current dataset with an empty database: saved CSV imports
-   *  replay and journal events stay; the problem slot clears. */
-  clearDataset(): Promise<void>;
+  clearDataset(): Promise<boolean>;
   /** The whole session journal as Markdown. */
   exportMarkdown(): Promise<string>;
   /** All journaled events, newest first — same shapes the

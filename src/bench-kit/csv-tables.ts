@@ -1,9 +1,9 @@
 import { importNameKey } from "./csv";
 import { hasImportNameConflict, restoreCsvImports } from "./csv-restore";
 import {
-  deleteImportedTable,
-  listImportedTables,
-  saveImportedTable,
+  clearImportedTables,
+  loadImportedTables,
+  saveImportedTables,
   type ImportedTable,
 } from "./csv-store";
 import type { CsvWorkerPort } from "./csv-worker";
@@ -41,6 +41,7 @@ export type RemoveCsvResult =
 export interface CsvTablesOptions {
   engine: Engine & { readonly dead?: boolean };
   csv: Pick<CsvWorkerPort, "buildScript">;
+  datasetId(): string;
   namespace?: string | undefined;
   recordEvent(event: WorkbenchEvent): Promise<void>;
   refreshSchema(): Promise<void>;
@@ -48,8 +49,10 @@ export interface CsvTablesOptions {
 
 export interface CsvTables {
   find(name: string): ImportedTable | undefined;
+  names(): string[];
   notice(): string;
-  replay(): Promise<void>;
+  restore(): Promise<void>;
+  discard(): Promise<void>;
   importTable(filename: string, selection: CsvImportSelection): Promise<ImportedTable>;
   remove(name: string): Promise<RemoveCsvResult>;
 }
@@ -66,6 +69,10 @@ export function createCsvTables(options: CsvTablesOptions): CsvTables {
       if (importNameKey(table.name) === key) return table;
     }
     return undefined;
+  }
+
+  function names(): string[] {
+    return [...liveImports.values()].map((table) => table.name);
   }
 
   async function importTable(
@@ -105,9 +112,11 @@ export function createCsvTables(options: CsvTablesOptions): CsvTables {
       rows: selection.rows,
       importedAt: Date.now(),
     };
-    await saveImportedTable(record, namespace);
-    if (existing) liveImports.delete(existing.name);
-    liveImports.set(record.name, record);
+    const next = new Map(liveImports);
+    if (existing) next.delete(existing.name);
+    next.set(record.name, record);
+    await saveImportedTables(options.datasetId(), [...next.values()], namespace);
+    liveImports = next;
     await options.recordEvent({
       id: crypto.randomUUID(),
       type: "csv-import",
@@ -119,26 +128,38 @@ export function createCsvTables(options: CsvTablesOptions): CsvTables {
     return record;
   }
 
-  async function replay(): Promise<void> {
-    liveImports.clear();
+  async function restore(): Promise<void> {
+    liveImports = new Map();
     importRestoreNotice = "";
-    const { restored, conflicts, failures } = await restoreCsvImports(
-      engine,
-      await listImportedTables(namespace),
-      csv,
-    );
-    liveImports = restored;
-    const notices: string[] = [];
-    if (conflicts.length > 0) {
-      notices.push(`Skipped saved CSVs with names in use: ${conflicts.join(", ")} (still saved)`);
-    }
-    if (failures.length > 0) {
+    try {
+      const saved = await loadImportedTables(options.datasetId(), namespace);
+      const { restored, conflicts, failures } = await restoreCsvImports(engine, saved, csv);
+      liveImports = restored;
+      for (const name of conflicts) {
+        console.warn(
+          `[sql-workbench] could not restore imported table "${name}": name already in use`,
+        );
+      }
       for (const { name, message } of failures) {
         console.error(`[sql-workbench] could not restore imported table "${name}": ${message}`);
       }
-      notices.push(`Could not restore: ${failures.map(({ name }) => name).join(", ")} — see console`);
+      if (failures.length > 0) {
+        importRestoreNotice =
+          `Could not restore: ${failures.map(({ name }) => name).join(", ")} — see console`;
+      }
+    } catch (err) {
+      console.error("[sql-workbench] could not restore imported tables", err);
     }
-    importRestoreNotice = notices.join(". ");
+  }
+
+  async function discard(): Promise<void> {
+    liveImports = new Map();
+    importRestoreNotice = "";
+    try {
+      await clearImportedTables(namespace);
+    } catch (err) {
+      console.error("[sql-workbench] could not clear imported tables", err);
+    }
   }
 
   async function remove(name: string): Promise<RemoveCsvResult> {
@@ -148,8 +169,10 @@ export function createCsvTables(options: CsvTablesOptions): CsvTables {
     if (outcome.kind === "error") {
       return { status: "failed", tableName: existing.name, message: outcome.message };
     }
-    await deleteImportedTable(existing.name, namespace);
-    liveImports.delete(existing.name);
+    const next = new Map(liveImports);
+    next.delete(existing.name);
+    await saveImportedTables(options.datasetId(), [...next.values()], namespace);
+    liveImports = next;
     await options.refreshSchema();
     await options.recordEvent({
       id: crypto.randomUUID(),
@@ -162,8 +185,10 @@ export function createCsvTables(options: CsvTablesOptions): CsvTables {
 
   return {
     find: findLiveImport,
+    names,
     notice: () => importRestoreNotice,
-    replay,
+    restore,
+    discard,
     importTable,
     remove,
   };

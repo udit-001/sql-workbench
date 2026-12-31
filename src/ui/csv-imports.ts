@@ -37,13 +37,16 @@ export interface CsvImportsOptions {
   selectView(view: string): void;
   recoverEngine(): Promise<void>;
   hasSampleDataset(): boolean;
-  clearDataset(): Promise<void>;
+  clearDataset(): Promise<boolean>;
+  clearResults(): void;
 }
 
 export interface CsvImports {
   find(name: string): ImportedTable | undefined;
   notice(): string;
-  replay(): Promise<void>;
+  restore(): Promise<void>;
+  discard(): Promise<void>;
+  names(): string[];
   remove(name: string): Promise<void>;
   isModalOpen(): boolean;
   dispose(): void;
@@ -84,12 +87,18 @@ export function createCsvImports(options: CsvImportsOptions): CsvImports {
             "The database engine crashed during the import — it has been restarted; try the import again.",
           );
         }
-        if (err instanceof CsvTableNameConflictError && options.hasSampleDataset()) {
-          throw new ImportRecoveryError(
-            `"${err.tableName}" is already in use — the current database already has a table with that name. Pick a different table name, or use no sample data.`,
-            "Use no sample data",
-            () => options.clearDataset(),
-          );
+        if (err instanceof CsvTableNameConflictError) {
+          const conflict =
+            `"${err.tableName}" is already in use — the current database already has a table with that name. ` +
+            "Pick a different table name, or ";
+          if (options.hasSampleDataset()) {
+            throw new ImportRecoveryError(
+              `${conflict}use no sample data.`,
+              "Use no sample data",
+              () => options.clearDataset(),
+            );
+          }
+          throw new Error(`${conflict}drop the existing table first (DROP TABLE "${err.tableName}";).`);
         }
         throw err;
       }
@@ -142,13 +151,18 @@ export function createCsvImports(options: CsvImportsOptions): CsvImports {
       state.setStatus(`Could not remove ${result.tableName} — see console`);
       return;
     }
-    if (result.status === "removed") state.setStatus(`Removed ${name}`);
+    if (result.status === "removed") {
+      options.clearResults();
+      state.setStatus(`Removed ${name}`);
+    }
   }
 
   return {
     find: (name) => tables.find(name),
     notice: () => tables.notice(),
-    replay: () => tables.replay(),
+    restore: () => tables.restore(),
+    discard: () => tables.discard(),
+    names: () => tables.names(),
     remove: (name) => state.serializeDataChange(() => removeImportedTable(name)),
     isModalOpen: () => importModal.isOpen(),
     dispose() {

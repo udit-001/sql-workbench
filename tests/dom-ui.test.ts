@@ -54,14 +54,23 @@ afterEach(() => {
   else (globalThis as { document?: unknown }).document = previousDocument;
 });
 
-function setupUi() {
+function setupUi(onResultsChange?: (present: boolean) => void) {
   const runButton = new FakeElement() as unknown as HTMLButtonElement;
   const checkButton = new FakeElement() as unknown as HTMLButtonElement;
   const results = new FakeElement() as unknown as HTMLElement;
   const statusbar = new FakeElement() as unknown as HTMLElement;
   const verdict = new FakeElement() as unknown as HTMLElement;
   const stopButton = new FakeElement() as unknown as HTMLButtonElement;
-  const ui = new DomUi(runButton, results, statusbar, verdict, () => ({ tables: [], columns: [] }), checkButton, stopButton);
+  const ui = new DomUi(
+    runButton,
+    results,
+    statusbar,
+    verdict,
+    () => ({ tables: [], columns: [] }),
+    checkButton,
+    stopButton,
+    onResultsChange,
+  );
   return { ui, runButton, checkButton, stopButton, results, statusbar, verdict };
 }
 
@@ -168,5 +177,39 @@ describe("DomUi Check answer", () => {
     ui.showOutcome(outcome);
     expect((results as unknown as FakeElement).children).toHaveLength(1);
     expect((statusbar as unknown as FakeElement).textContent).toContain("statement executed");
+  });
+});
+
+describe("DomUi results invalidation", () => {
+  it("reports results presence and clears the pane when the database changes", () => {
+    const changes: boolean[] = [];
+    const { ui, results } = setupUi((present) => changes.push(present));
+    const pane = results as unknown as FakeElement;
+
+    ui.showOutcome({
+      kind: "ok",
+      columns: ["id"],
+      rows: [[1]],
+      rowCount: 1,
+      truncated: false,
+      ms: 1,
+    });
+    expect(changes).toEqual([true]);
+    expect(pane.children).not.toEqual([]);
+
+    ui.clearResults();
+    expect(pane.children).toEqual([]);
+    expect(changes).toEqual([true, false]);
+
+    ui.clearResults();
+    expect(changes).toEqual([true, false]);
+  });
+
+  it("reports boot errors as results presence", () => {
+    const changes: boolean[] = [];
+    const { ui } = setupUi((present) => changes.push(present));
+
+    ui.showBootError("Fixture missing");
+    expect(changes).toEqual([true]);
   });
 });

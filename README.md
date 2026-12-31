@@ -6,7 +6,7 @@
 | --- | --- |
 | ![SQL Workbench, light theme](docs/screenshots/bench-light.png) | ![SQL Workbench, dark theme](docs/screenshots/bench-dark.png) |
 
-**Just want to practice?** [Open the standalone bench](https://udit-001.github.io/sql-workbench/standalone.html) — starts empty, bookmark it.
+**Just want to practice?** [Open the standalone bench](https://udit-001.github.io/sql-workbench/standalone.html) — starts empty, bookmark it. Imported CSVs belong to the loaded dataset; switching datasets or clearing to no sample data discards them after confirmation and never replays them across datasets.
 
 ## Quick start
 
@@ -25,7 +25,7 @@ One script, one element. ~1.5 MB (614 KB gzipped), zero side requests — the SQ
 - **Learn from mistakes** — errors explained in plain language; mistyped columns get suggestions.
 - **Verify attempts** — pose problems with a `test`; Run explores without grading, and **Check answer** grades the attempt against the original data.
 - **See the schema** — sidebar lists tables and columns; diagram draws foreign-key relationships.
-- **Import CSVs** — drag a file, query it like any table. persisted across sessions.
+- **Import CSVs** — drag a file, query it like any table. Persisted for the current dataset across reloads; switching datasets discards imported tables after confirmation.
 - **Keep a journal** — every run saved to history; export as Markdown when done.
 - **Drop into any page** — single-file web component, follows the host theme.
 
@@ -87,7 +87,7 @@ A fixture is a JSON file that seeds the bench with tables and data. Create one a
   "id": "ecommerce",
   "kind": "sqlite-dataset",
   "version": 1,
-  "title": "E-commerce sample",
+  "title": "E-commerce",
   "description": "A tiny web shop: customers place orders.",
   "reset": {
     "sql": "CREATE TABLE ... ; INSERT INTO ..."
@@ -108,7 +108,7 @@ await bench.run("SELECT * FROM orders LIMIT 5");  // → Outcome, journaled as a
 // run() returns undefined only for a blank query. Engine failures reject with
 // the same "engine restarted: <reason>" or "engine failed: <reason>" error
 // that runGraded() uses. A learner Stop rejects with "Query stopped".
-await bench.reset();                               // re-seed the dataset
+await bench.reset();                               // re-seed the dataset and restore its saved imports
 const md = await bench.exportMarkdown();           // session journal as Markdown
 const events = await bench.events();               // journal entries, newest first
 bench.setTheme("dark");
@@ -156,7 +156,7 @@ Three layers:
 
 ## Data & privacy
 
-Everything runs client-side: SQLite in memory, journal and imported CSVs in IndexedDB under your `namespace`. No server, no telemetry.
+Everything runs client-side: SQLite in memory, journal and the current dataset's imported CSVs in IndexedDB under your `namespace`. No server, no telemetry.
 
 ## Development
 

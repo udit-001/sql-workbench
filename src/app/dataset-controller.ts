@@ -7,6 +7,7 @@ import type { WorkbenchEvent } from "../bench-kit/journal";
 import { starterQuery } from "../bench-kit/prefill";
 import { loadSchema } from "../bench-kit/schema";
 import type { SchemaSession } from "../bench-kit/schema-session";
+import { buildSwitchPrompt, type SwitchPrompt } from "../bench-kit/switch-prompt";
 import { WorkerRpcError } from "../bench-kit/wasm/worker-rpc";
 import type { DatasetControls } from "../ui/dataset-controls";
 import type { UiFeedback } from "../ui/dom-ui";
@@ -14,16 +15,19 @@ import type { ProblemSlot } from "../ui/problem-slot";
 import type { SqlEditor } from "../ui/sql-editor";
 import type { SessionState } from "./session-state";
 
+const EMPTY_TITLE = "no sample data";
+
 export interface DatasetControllerOptions {
   engine: Engine & DatasetLoader & { readonly dead: boolean };
   state: SessionState;
   bench: Pick<Bench, "markSeeded" | "dirtySinceSeed">;
   editor: SqlEditor;
   problem: ProblemSlot;
-  ui: Pick<UiFeedback, "showBootError">;
+  ui: Pick<UiFeedback, "showBootError" | "clearResults">;
   controls: Pick<DatasetControls, "showDataset" | "hideDataset" | "setResetBusy">;
-  imports: Pick<CsvTables, "replay">;
+  imports: Pick<CsvTables, "restore" | "discard" | "names">;
   schema: Pick<SchemaSession, "refresh">;
+  confirmSwitch(prompt: SwitchPrompt): Promise<boolean>;
   recordEvent(event: WorkbenchEvent): Promise<void>;
   recoverEngine(): Promise<void>;
 }
@@ -36,7 +40,7 @@ export interface DatasetController {
     options?: { starterQuery?: string },
   ): Promise<void>;
   setDataset(ref: string): Promise<string>;
-  clearDataset(): Promise<void>;
+  clearDataset(): Promise<boolean>;
   reset(): Promise<void>;
 }
 
@@ -51,7 +55,7 @@ export function createDatasetController(options: DatasetControllerOptions): Data
     loadOptions?: { starterQuery?: string },
   ): Promise<void> {
     await dataset.load(engine, { id, title, seedStatements: statements });
-    await imports.replay();
+    await imports.restore();
     await schema.refresh();
     controls.showDataset(title);
     if (loadOptions?.starterQuery) {
@@ -59,32 +63,52 @@ export function createDatasetController(options: DatasetControllerOptions): Data
     }
   }
 
+  async function confirmSwitchTo(target: string): Promise<boolean> {
+    const prompt = buildSwitchPrompt(target, {
+      dataChanged: bench.dirtySinceSeed,
+      sqlEdited: editor.modified,
+      importedTables: imports.names(),
+    });
+    if (!prompt) return true;
+    return options.confirmSwitch(prompt);
+  }
+
   async function setDataset(ref: string): Promise<string> {
     const fixture = await fetchDataset(ref);
-    return state.serializeDataChange(() =>
-      switchDataset({
-        load: () => loadDataset(fixture.id, fixture.title, [fixture.sql]),
+    return state.serializeDataChange(async () => {
+      if (!(await confirmSwitchTo(fixture.title))) return dataset.current.id;
+      await imports.discard();
+      return switchDataset({
+        load: async () => {
+          await dataset.load(engine, {
+            id: fixture.id,
+            title: fixture.title,
+            seedStatements: [fixture.sql],
+          });
+          controls.showDataset(fixture.title);
+        },
         fixtureId: fixture.id,
         loaded: `Loaded ${fixture.title}`,
         subject: fixture.title,
-      }),
-    );
+      });
+    });
   }
 
-  async function clearDataset(): Promise<void> {
-    await state.serializeDataChange(() =>
-      switchDataset({
+  async function clearDataset(): Promise<boolean> {
+    return state.serializeDataChange(async () => {
+      if (!(await confirmSwitchTo(EMPTY_TITLE))) return false;
+      await imports.discard();
+      await switchDataset({
         load: async () => {
           await dataset.load(engine, EMPTY_DATASET);
-          await imports.replay();
-          await schema.refresh();
           controls.hideDataset();
         },
         fixtureId: EMPTY_DATASET.id,
         loaded: "Switched to no sample data",
         subject: "the empty database",
-      }),
-    );
+      });
+      return true;
+    });
   }
 
   async function switchDataset(step: {
@@ -96,6 +120,20 @@ export function createDatasetController(options: DatasetControllerOptions): Data
     const previous = dataset.current;
     try {
       await step.load();
+      await schema.refresh();
+      ui.clearResults();
+      const tables = await loadSchema(engine);
+      problem.set(null);
+      editor.setValue(starterQuery(tables[0]?.name));
+      bench.markSeeded();
+      await options.recordEvent({
+        id: crypto.randomUUID(),
+        type: "dataset-reset",
+        ts: Date.now(),
+        fixture: step.fixtureId,
+      });
+      state.setStatusWithNotice(step.loaded);
+      return step.fixtureId;
     } catch (err) {
       console.error("[sql-workbench] dataset switch failed", err);
       if (engine.dead || err instanceof WorkerRpcError) {
@@ -107,18 +145,6 @@ export function createDatasetController(options: DatasetControllerOptions): Data
       }
       throw err;
     }
-    const tables = await loadSchema(engine);
-    problem.set(null);
-    editor.setValue(starterQuery(tables[0]?.name));
-    bench.markSeeded();
-    await options.recordEvent({
-      id: crypto.randomUUID(),
-      type: "dataset-reset",
-      ts: Date.now(),
-      fixture: step.fixtureId,
-    });
-    state.setStatusWithNotice(step.loaded);
-    return step.fixtureId;
   }
 
   async function reset(): Promise<void> {
@@ -132,8 +158,9 @@ export function createDatasetController(options: DatasetControllerOptions): Data
         controls.setResetBusy(true);
         try {
           await dataset.reset(engine);
-          await imports.replay();
+          await imports.restore();
           await schema.refresh();
+          ui.clearResults();
           bench.markSeeded();
           await options.recordEvent({
             id: crypto.randomUUID(),

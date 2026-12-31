@@ -5,7 +5,7 @@ const VALID = {
   id: "ecommerce",
   kind: "sqlite-dataset",
   version: 1,
-  title: "E-commerce sample",
+  title: "E-commerce",
   reset: { sql: "CREATE TABLE t (id INTEGER); INSERT INTO t VALUES (1);" },
 };
 
@@ -19,7 +19,7 @@ describe("parseFixture", () => {
     expect(fixture).toEqual({
       id: "ecommerce",
       kind: "sqlite-dataset",
-      title: "E-commerce sample",
+      title: "E-commerce",
       sql: VALID.reset.sql,
     });
   });

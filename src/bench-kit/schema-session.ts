@@ -14,7 +14,6 @@ import {
 export interface SchemaRenderer {
   renderSchema(tables: SchemaTable[], datasetTitle: string): void;
   renderDiagram(nodes: DiagramNode[], relations: Relation[]): void;
-  setEmpty(empty: boolean): void;
 }
 
 export interface SchemaSessionOptions {
@@ -37,9 +36,8 @@ export function createSchemaSession(options: SchemaSessionOptions): SchemaSessio
   const { engine, renderer } = options;
   const emptyStateTracker = createEmptyStateTracker();
 
-  function updateEmptyState(count: number): void {
+  function updateTableCount(count: number): void {
     if (!emptyStateTracker.apply(count)) return;
-    renderer.setEmpty(count === 0);
     options.onStateChange?.({ tableCount: count });
   }
 
@@ -107,7 +105,7 @@ export function createSchemaSession(options: SchemaSessionOptions): SchemaSessio
       columns: merged.flatMap((t) => t.columns.map((c) => c.name)),
     };
     diagramState.dirty = true;
-    updateEmptyState(tables.length);
+    updateTableCount(tables.length);
     if (options.isDiagramView()) await renderDiagramNow();
   }
 

@@ -9,7 +9,7 @@ export class ImportRecoveryError extends Error {
   constructor(
     message: string,
     readonly actionLabel: string,
-    readonly action: () => Promise<void>,
+    readonly action: () => Promise<boolean | void>,
   ) {
     super(message);
     this.name = "ImportRecoveryError";
@@ -90,6 +90,9 @@ export class ImportModal {
     for (const control of [this.delimiterSelect, this.headerCheckbox]) {
       control.addEventListener("change", () => this.refresh());
     }
+    this.nameInput.addEventListener("input", () => {
+      if (!this.errorBox.hidden) this.clearError();
+    });
     this.importButton.addEventListener("click", () => {
       void this.submit();
     });
@@ -108,7 +111,7 @@ export class ImportModal {
     this.nameInput.value = sanitizeTableName(stem);
     this.delimiterSelect.value = detectDelimiter(csvText);
     this.headerCheckbox.checked = true;
-    this.errorBox.hidden = true;
+    this.clearError();
     this.refresh();
     this.cancelPendingHide();
     this.overlay.classList.remove("closing");
@@ -206,7 +209,7 @@ export class ImportModal {
     const reading = `${this.filename} · ${sizeKb} kB · Reading file… `;
     this.fileMeta.textContent = `${reading}0%`;
     this.preview.replaceChildren();
-    this.errorBox.hidden = true;
+    this.clearError();
     this.importButton.disabled = true;
     this.importButton.textContent = "Import";
     this.analyzer
@@ -228,7 +231,7 @@ export class ImportModal {
           " detected",
         );
         this.renderPreview(analysis);
-        this.errorBox.hidden = true;
+        this.clearError();
         this.importButton.disabled = false;
         this.importButton.textContent =
           `Import ${formatCount(analysis.rowCount)} row${analysis.rowCount === 1 ? "" : "s"}`;
@@ -308,13 +311,22 @@ export class ImportModal {
     action.disabled = true;
     action.textContent = "Switching…";
     try {
-      await recovery.action();
-      this.errorBox.replaceChildren();
-      this.errorBox.hidden = true;
+      const result = await recovery.action();
+      if (result === false) {
+        action.disabled = false;
+        action.textContent = recovery.actionLabel;
+        return;
+      }
+      this.clearError();
       this.importButton.focus();
     } catch (err) {
       this.showError((err as Error)?.message ?? String(err));
     }
+  }
+
+  private clearError(): void {
+    this.errorBox.textContent = "";
+    this.errorBox.hidden = true;
   }
 
   private delimiter(): string {

@@ -13,9 +13,11 @@ import { loadSchema } from "../bench-kit/schema";
 import type { ThemeController } from "../bench-kit/theme-controller";
 import { WasmEngine } from "../bench-kit/wasm/wasm-engine";
 import { createBenchViews } from "../ui/bench-views";
+import { createConfirmDialog } from "../ui/confirm-dialog";
 import { createCsvImports } from "../ui/csv-imports";
 import { createDatasetControls } from "../ui/dataset-controls";
 import { DomUi } from "../ui/dom-ui";
+import { createEmptyStateView } from "../ui/empty-state-view";
 import { createJournalPanel } from "../ui/journal-panel";
 import { createProblemSlot } from "../ui/problem-slot";
 import { createQueryControls } from "../ui/query-controls";
@@ -26,7 +28,7 @@ import { createDatasetController } from "./dataset-controller";
 import { createQueryController } from "./query-controller";
 import { createSessionState } from "./session-state";
 
-const EMPTY_STATE_SAMPLE = "demo";
+const EMPTY_STATE_SAMPLE = "ecommerce";
 
 export interface BenchSessionOptions {
   host: HTMLElement;
@@ -50,6 +52,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
   const checkButton = $<HTMLButtonElement>("check-btn");
   const stopButton = $<HTMLButtonElement>("stop-btn");
 
+  const emptyStateView = createEmptyStateView(host, $("empty-state"));
   const ui = new DomUi(
     runButton,
     $("results"),
@@ -58,6 +61,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     () => schema.context(),
     checkButton,
     stopButton,
+    (present) => emptyStateView.setResultsPresent(present),
   );
   ui.setBlocked(true);
   const bench = new Bench(engine, ui);
@@ -107,7 +111,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
         engine.respawn();
         if (engine.isDisposed || engine.dead) throw new Error("engine could not restart");
         await state.dataset.reset(engine);
-        await imports.replay();
+        await imports.restore();
         await schema.refresh();
         state.setStatusWithNotice(recoveryDoneMessage(reason));
       });
@@ -131,6 +135,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     engine,
     csv,
     namespace: opts.namespace,
+    datasetId: () => state.dataset.current.id,
     recordEvent: journal.recordEvent,
     refreshSchema: () => schema.refresh(),
   });
@@ -139,13 +144,23 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     engine,
     schemaPanelContainer: $("schema-panel"),
     diagramContainer: $("diagram-pane"),
-    emptyState: $("empty-state"),
     insertIdentifier: (identifier) => editor.insertIdentifier(identifier),
     findImport: (name) => tables.find(name),
     removeImport: (name) => imports.remove(name),
     getDatasetTitle: () => state.dataset.current.title,
     isDiagramView: () => host.dataset.view === "diagram",
-    onStateChange: opts.onStateChange,
+    onStateChange: (state) => {
+      emptyStateView.setTableCount(state.tableCount);
+      opts.onStateChange?.(state);
+    },
+  });
+
+  const confirmDialog = createConfirmDialog({
+    overlay: $("confirm-overlay"),
+    title: $("confirm-title"),
+    message: $("confirm-message"),
+    cancelButton: $<HTMLButtonElement>("confirm-cancel"),
+    okButton: $<HTMLButtonElement>("confirm-ok"),
   });
 
   const imports = createCsvImports({
@@ -171,6 +186,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     recoverEngine: () => recoverEngine(),
     hasSampleDataset: () => state.dataset.current.id !== EMPTY_DATASET.id,
     clearDataset: () => data.clearDataset(),
+    clearResults: () => ui.clearResults(),
   });
 
   const query = createQueryController({
@@ -218,6 +234,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     controls: datasetControls,
     imports,
     schema,
+    confirmSwitch: (prompt) => confirmDialog.ask(prompt),
     recordEvent: journal.recordEvent,
     recoverEngine: () => recoverEngine(),
   });
@@ -230,7 +247,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
           await data.loadDataset(fixture.id, fixture.title, [fixture.sql]);
         } else {
           await engine.load([]);
-          await imports.replay();
+          await imports.restore();
           await schema.refresh();
         }
 
@@ -290,6 +307,8 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
       datasetControls.dispose();
       views.dispose();
       imports.dispose();
+      confirmDialog.dispose();
+      emptyStateView.dispose();
       host.classList.remove("bench", "dragging");
       delete host.dataset.theme;
       delete host.dataset.mode;

@@ -82,6 +82,7 @@ function setup() {
   });
   const editor = {
     value: "",
+    modified: false,
     setValue: vi.fn(),
     refreshHighlight: vi.fn(),
     insertIdentifier: vi.fn(),
@@ -89,16 +90,20 @@ function setup() {
   const record = tableRecord();
   const tables: CsvTables = {
     find: vi.fn((name: string) => (name.toLowerCase() === "people" ? record : undefined)),
+    names: vi.fn(() => ["people"]),
     notice: vi.fn(() => "restore note"),
-    replay: vi.fn(async () => {}),
+    restore: vi.fn(async () => {}),
+    discard: vi.fn(async () => {}),
     importTable: vi.fn(async () => record),
     remove: vi.fn(async () => ({ status: "removed" as const })),
   };
   const selectView = vi.fn();
+  const clearResults = vi.fn();
   const recoverEngine = vi.fn(async () => {});
   let sampleDataset = true;
   const clearDataset = vi.fn(async () => {
     sampleDataset = false;
+    return true;
   });
   const imports = createCsvImports({
     host: host as unknown as HTMLElement,
@@ -112,6 +117,7 @@ function setup() {
     recoverEngine,
     hasSampleDataset: () => sampleDataset,
     clearDataset,
+    clearResults,
   });
   return {
     imports,
@@ -123,16 +129,24 @@ function setup() {
     selectView,
     recoverEngine,
     clearDataset,
+    clearResults,
+    setSampleDataset: (value: boolean) => {
+      sampleDataset = value;
+    },
   };
 }
 
 describe("csv imports adapter", () => {
-  it("delegates lookup, replay, and notice to the table store", async () => {
+  it("delegates lookup, restore, discard, names, and notice to the table store", async () => {
     const ctx = setup();
     expect(ctx.imports.find("people")).toEqual(tableRecord());
     expect(ctx.imports.notice()).toBe("restore note");
-    await ctx.imports.replay();
-    expect(ctx.tables.replay).toHaveBeenCalledOnce();
+    expect(ctx.imports.names()).toEqual(["people"]);
+    expect(ctx.tables.names).toHaveBeenCalledOnce();
+    await ctx.imports.restore();
+    expect(ctx.tables.restore).toHaveBeenCalledOnce();
+    await ctx.imports.discard();
+    expect(ctx.tables.discard).toHaveBeenCalledOnce();
   });
 
   it("reports removal outcomes and logs failed drops", async () => {
@@ -141,6 +155,7 @@ describe("csv imports adapter", () => {
 
     await ctx.imports.remove("people");
     expect(ctx.statuses.at(-1)).toBe("Removed people");
+    expect(ctx.clearResults).toHaveBeenCalledOnce();
 
     ctx.tables.remove = vi.fn(async () => ({
       status: "failed" as const,
@@ -150,11 +165,13 @@ describe("csv imports adapter", () => {
     await ctx.imports.remove("people");
     expect(errorLog).toHaveBeenCalledWith("[sql-workbench] drop failed", "database is locked");
     expect(ctx.statuses.at(-1)).toBe("Could not remove People — see console");
+    expect(ctx.clearResults).toHaveBeenCalledOnce();
 
     const count = ctx.statuses.length;
     ctx.tables.remove = vi.fn(async () => ({ status: "missing" as const }));
     await ctx.imports.remove("people");
     expect(ctx.statuses).toHaveLength(count);
+    expect(ctx.clearResults).toHaveBeenCalledOnce();
   });
 
   it("imports a dropped CSV, prefills the editor, updates status, and switches view", async () => {
@@ -210,6 +227,27 @@ describe("csv imports adapter", () => {
 
     expect(ctx.clearDataset).toHaveBeenCalledOnce();
     expect(ctx.modalElements.errorBox.hidden).toBe(true);
+  });
+
+  it("explains how to recover from a conflict with no sample dataset loaded", async () => {
+    const ctx = setup();
+    ctx.setSampleDataset(false);
+    ctx.tables.importTable = vi.fn(async () => {
+      throw new CsvTableNameConflictError("people");
+    });
+
+    ctx.host.dispatch("drop", {
+      preventDefault() {},
+      dataTransfer: { files: [fakeFile("people.csv")] },
+    });
+    await flush();
+    await until(() => !ctx.modalElements.importButton.disabled);
+    ctx.modalElements.importButton.dispatch("click");
+    await until(() => !ctx.modalElements.errorBox.hidden);
+
+    expect(ctx.modalElements.errorBox.textContent).toContain("drop the existing table first");
+    expect(ctx.modalElements.errorBox.textContent).toContain('DROP TABLE "people";');
+    expect(ctx.clearDataset).not.toHaveBeenCalled();
   });
 
   it("recovers the engine and reports a friendly message when the import crashes", async () => {

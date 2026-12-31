@@ -27,7 +27,6 @@ import { SqlWorkbench } from "./sql-workbench";
 const SAMPLES: { slug: string; label: string }[] = [
   { slug: "bookshop", label: "Bookshop — your first queries" },
   { slug: "ecommerce", label: "E-commerce — your first JOIN" },
-  { slug: "demo", label: "Demo shop — compact JOIN practice" },
   { slug: "bike-rentals", label: "Bike rentals — joins & groups" },
   { slug: "food-delivery", label: "Food delivery — analysis" },
   { slug: "chinook", label: "Chinook — a real music-store schema" },
@@ -61,7 +60,7 @@ function wireDatasetPicker(): void {
 
   const empty = document.createElement("option");
   empty.value = "";
-  empty.textContent = "No sample data — start from scratch";
+  empty.textContent = "No sample data";
   picker.append(empty);
   for (const sample of SAMPLES) {
     const option = document.createElement("option");
@@ -121,19 +120,27 @@ function wireDatasetPicker(): void {
     }
   });
 
+  let switching = false;
   picker.addEventListener("change", () => {
+    if (switching) {
+      picker.value = bench.getAttribute("dataset") ?? "";
+      return;
+    }
     // No allowlist check here, and deliberately so: every option value is
     // either "" (no sample data), a slug from SAMPLES, or one
     // resolveDatasetParam already accepted. The untrusted surface is the
     // query string, filtered once in resolveDatasetParam.
     const slug = picker.value;
-    // A failed switch leaves the picker describing what is actually in the
-    // database: syncDataset runs only after the switch lands.
-    const switching = slug === "" ? bench.clearDataset() : bench.setDataset(slug);
-    void switching.catch((err: unknown) => {
-      picker.value = bench.getAttribute("dataset") ?? "";
-      console.error("[standalone] dataset switch failed", err);
-    });
+    switching = true;
+    const action = slug === "" ? bench.clearDataset() : bench.setDataset(slug);
+    void action
+      .catch((err: unknown) => {
+        console.error("[standalone] dataset switch failed", err);
+      })
+      .finally(() => {
+        switching = false;
+        picker.value = bench.getAttribute("dataset") ?? "";
+      });
   });
 }
 

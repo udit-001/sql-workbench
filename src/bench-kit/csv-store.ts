@@ -1,13 +1,4 @@
-import { importNameKey } from "./csv";
 import { openKv } from "./idb-kv";
-
-/**
- * Persistence for learner-imported CSV tables (LEARN-204). The raw CSV
- * text is kept so every boot — and every Reset — can replay the import
- * into the fresh memory database; that's what makes imported tables
- * survive reloads standalone. Stored under its own key in the shared
- * bench store.
- */
 
 const KEY = "csv-tables";
 
@@ -23,25 +14,53 @@ export interface ImportedTable {
   importedAt: number;
 }
 
-export async function listImportedTables(namespace?: string): Promise<ImportedTable[]> {
-  const kv = await openKv(namespace);
-  return ((await kv.get<ImportedTable[]>(KEY)) ?? []).slice();
+export interface ImportedTablesRecord {
+  datasetId: string;
+  tables: ImportedTable[];
 }
 
-export async function saveImportedTable(table: ImportedTable, namespace?: string): Promise<void> {
+export async function loadImportedTables(
+  datasetId: string,
+  namespace?: string,
+): Promise<ImportedTable[]> {
   const kv = await openKv(namespace);
-  const tables = (await kv.get<ImportedTable[]>(KEY)) ?? [];
-  const key = importNameKey(table.name);
-  const next = [...tables.filter((t) => importNameKey(t.name) !== key), table];
-  await kv.put(KEY, next);
+  const stored = await kv.get<ImportedTablesRecord | ImportedTable[]>(KEY);
+  if (stored === undefined) return [];
+  if (Array.isArray(stored)) {
+    if (stored.length === 0) {
+      await kv.delete(KEY);
+      return [];
+    }
+    const record: ImportedTablesRecord = { datasetId, tables: stored.slice() };
+    await kv.put(KEY, record);
+    return record.tables.slice();
+  }
+  if (stored.datasetId !== datasetId) {
+    await kv.delete(KEY);
+    return [];
+  }
+  if (!Array.isArray(stored.tables)) {
+    await kv.delete(KEY);
+    return [];
+  }
+  return stored.tables.slice();
 }
 
-export async function deleteImportedTable(name: string, namespace?: string): Promise<void> {
+export async function saveImportedTables(
+  datasetId: string,
+  tables: ImportedTable[],
+  namespace?: string,
+): Promise<void> {
   const kv = await openKv(namespace);
-  const key = importNameKey(name);
-  const tables = (await kv.get<ImportedTable[]>(KEY)) ?? [];
-  await kv.put(
-    KEY,
-    tables.filter((t) => importNameKey(t.name) !== key),
-  );
+  if (tables.length === 0) {
+    await kv.delete(KEY);
+    return;
+  }
+  const record: ImportedTablesRecord = { datasetId, tables: tables.slice() };
+  await kv.put(KEY, record);
+}
+
+export async function clearImportedTables(namespace?: string): Promise<void> {
+  const kv = await openKv(namespace);
+  await kv.delete(KEY);
 }

@@ -8,7 +8,6 @@ export interface SchemaViewOptions {
   engine: Engine;
   schemaPanelContainer: HTMLElement;
   diagramContainer: HTMLElement;
-  emptyState: HTMLElement;
   insertIdentifier(identifier: string): void;
   findImport(name: string): ImportedTable | undefined;
   removeImport(name: string): void | Promise<void>;
@@ -32,9 +31,6 @@ export function createSchemaView(options: SchemaViewOptions): SchemaView {
     renderer: {
       renderSchema: (tables, datasetTitle) => schemaPanel.render(tables, datasetTitle),
       renderDiagram: (nodes, relations) => diagramPane.render(nodes, relations),
-      setEmpty: (empty) => {
-        options.emptyState.hidden = !empty;
-      },
     },
     findImport: options.findImport,
     getDatasetTitle: options.getDatasetTitle,

@@ -37,14 +37,14 @@ export const BENCH_TEMPLATE = `
 </nav>
 
 <div class="shell">
-  <aside class="schema" part="schema" id="schema-panel" aria-label="Tables in this sample dataset"></aside>
+  <aside class="schema" part="schema" id="schema-panel" aria-labelledby="schema-label"></aside>
 
   <section class="main">
     <div class="ed-tools">
       <button class="run" part="run-button" id="run-btn">▸ Run query</button>
       <button class="check" part="check-button" id="check-btn" hidden title="Check your answer against the original data">Check answer</button>
       <button class="ghost stop" id="stop-btn" hidden title="Stop the query (resets your data changes)">Stop</button>
-      <button class="ghost" part="reset-button" id="reset-btn" title="Restore the original sample data">Reset data</button>
+      <button class="ghost" part="reset-button" id="reset-btn" title="Reset to an empty database — saved CSV imports stay">Reset data</button>
       <span class="spacer"></span>
       <span class="kbd-hint"><kbd id="modkey">Ctrl</kbd>+<kbd>Enter</kbd> to run<span id="check-hint" hidden> · <kbd id="modkey-check">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> to check</span></span>
     </div>
@@ -119,6 +119,19 @@ export const BENCH_TEMPLATE = `
       <button class="ghost" id="import-cancel-all" hidden>Cancel all</button>
       <button class="ghost" id="import-cancel">Cancel</button>
       <button class="run" id="import-go">Import</button>
+    </footer>
+  </div>
+</div>
+
+<div class="overlay" id="confirm-overlay">
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <header><h2 id="confirm-title"></h2></header>
+    <div class="body">
+      <p class="confirm-message" id="confirm-message"></p>
+    </div>
+    <footer>
+      <button type="button" class="ghost" id="confirm-cancel">Cancel</button>
+      <button type="button" class="run" id="confirm-ok">Discard and switch</button>
     </footer>
   </div>
 </div>

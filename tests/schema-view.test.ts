@@ -46,14 +46,12 @@ function setup(engine: FakeEngine) {
   const doc = (globalThis as unknown as { document: FakeDocument }).document;
   const schemaPanelContainer = doc.createElement();
   const diagramContainer = doc.createElement();
-  const emptyState = doc.createElement();
   let title = "Old";
   const onStateChange = vi.fn();
   const view = createSchemaView({
     engine,
     schemaPanelContainer: schemaPanelContainer as unknown as HTMLElement,
     diagramContainer: diagramContainer as unknown as HTMLElement,
-    emptyState: emptyState as unknown as HTMLElement,
     insertIdentifier: () => {},
     findImport: () => undefined,
     removeImport: () => {},
@@ -64,7 +62,6 @@ function setup(engine: FakeEngine) {
   return {
     view,
     schemaPanelContainer,
-    emptyState,
     onStateChange,
     setTitle: (next: string) => {
       title = next;
@@ -102,7 +99,6 @@ describe("SchemaView refresh", () => {
     expect(containsText(ctx.schemaPanelContainer, "new_table")).toBe(true);
     expect(containsText(ctx.schemaPanelContainer, "old_table")).toBe(false);
     expect(ctx.view.context().tables).toEqual(["new_table"]);
-    expect(ctx.emptyState.hidden).toBe(true);
     expect(ctx.onStateChange).toHaveBeenCalledWith({ tableCount: 1 });
   });
 

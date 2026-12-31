@@ -84,7 +84,7 @@ describe("IndexedDB naming", () => {
     vi.stubGlobal("indexedDB", fake.indexedDB);
 
     const { openJournal } = await import("../src/bench-kit/journal-idb");
-    const { saveImportedTable } = await import("../src/bench-kit/csv-store");
+    const { saveImportedTables } = await import("../src/bench-kit/csv-store");
 
     const journal = await openJournal("lesson-3");
     await journal.append({
@@ -98,16 +98,19 @@ describe("IndexedDB naming", () => {
       rows: 1,
       ms: 1,
     });
-    await saveImportedTable(
-      {
-        name: "t",
-        filename: "t.csv",
-        csvText: "a\n1",
-        delimiter: ",",
-        hasHeader: true,
-        rows: 1,
-        importedAt: 1,
-      },
+    await saveImportedTables(
+      "demo",
+      [
+        {
+          name: "t",
+          filename: "t.csv",
+          csvText: "a\n1",
+          delimiter: ",",
+          hasHeader: true,
+          rows: 1,
+          importedAt: 1,
+        },
+      ],
       "lesson-3",
     );
 

@@ -8,6 +8,7 @@ export interface UiFeedback {
   setStatus(text: string): void;
   showStopped(): void;
   showBootError(message: string): void;
+  clearResults(): void;
 }
 
 /**
@@ -29,6 +30,7 @@ export class DomUi implements BenchUi, UiFeedback {
   private runningAction: BenchAction = "run";
   private blocked = false;
   private failed = false;
+  private resultsPresent = false;
 
   constructor(
     runButton: HTMLButtonElement,
@@ -39,6 +41,7 @@ export class DomUi implements BenchUi, UiFeedback {
     private readonly errorContext?: () => ErrorContext,
     checkButton?: HTMLButtonElement,
     stopButton?: HTMLButtonElement,
+    private readonly onResultsChange?: (present: boolean) => void,
   ) {
     this.runButton = runButton;
     this.results = results;
@@ -46,6 +49,12 @@ export class DomUi implements BenchUi, UiFeedback {
     this.verdict = verdict ?? null;
     this.checkButton = checkButton ?? null;
     this.stopButton = stopButton ?? null;
+  }
+
+  private markResults(present: boolean): void {
+    if (this.resultsPresent === present) return;
+    this.resultsPresent = present;
+    this.onResultsChange?.(present);
   }
 
   private syncRunButton(): void {
@@ -84,11 +93,17 @@ export class DomUi implements BenchUi, UiFeedback {
     this.results.replaceChildren(
       outcome.kind === "ok" ? renderOk(outcome) : this.renderError(outcome.message),
     );
+    this.markResults(true);
     this.setStatus(
       outcome.kind === "ok"
         ? describeOk(outcome)
         : "Query failed — see the message above",
     );
+  }
+
+  clearResults(): void {
+    this.results.replaceChildren();
+    this.markResults(false);
   }
 
   /** After Stop, replace a previous query's table so its rows cannot be
@@ -100,6 +115,7 @@ export class DomUi implements BenchUi, UiFeedback {
     note.style.padding = "14px 16px";
     note.textContent = recoveryDoneMessage("stop");
     this.results.replaceChildren(note);
+    this.markResults(true);
   }
 
   /** Problem verdict (LEARN-236): pass / miss with comparator detail.
@@ -151,6 +167,7 @@ export class DomUi implements BenchUi, UiFeedback {
     panel.className = "boot-error";
     panel.textContent = message;
     this.results.replaceChildren(panel);
+    this.markResults(true);
     this.failed = true;
     this.setBlocked(true);
     this.setStatus("Setup failed");

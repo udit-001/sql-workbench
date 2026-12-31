@@ -23,12 +23,14 @@ interface MockContext {
     setStatus: MockFn;
     showStopped: MockFn;
     showBootError: MockFn;
+    clearResults: MockFn;
     setRunning: MockFn;
     showOutcome: MockFn;
     showVerdict: MockFn;
   };
   editor: {
     value: string;
+    modified: boolean;
     setValue: MockFn;
     refreshHighlight: MockFn;
     insertIdentifier: MockFn;
@@ -52,9 +54,15 @@ interface MockContext {
   imports: {
     find: MockFn;
     notice: MockFn;
-    replay: MockFn;
+    restore: MockFn;
+    discard: MockFn;
+    names: MockFn;
     remove: MockFn;
     isModalOpen: MockFn;
+    dispose: MockFn;
+  };
+  confirmDialog: {
+    ask: MockFn;
     dispose: MockFn;
   };
   tables: Array<{ name: string; columns: unknown[] }>;
@@ -94,6 +102,9 @@ vi.mock("../src/ui/schema-view", () => ({
 }));
 vi.mock("../src/ui/csv-imports", () => ({
   createCsvImports: () => h.ctx.imports,
+}));
+vi.mock("../src/ui/confirm-dialog", () => ({
+  createConfirmDialog: () => h.ctx.confirmDialog,
 }));
 vi.mock("../src/bench-kit/schema", () => ({
   loadSchema: vi.fn(async () => h.ctx.tables),
@@ -194,12 +205,14 @@ function setup(opts: MountOptions = {}) {
       setStatus: vi.fn(),
       showStopped: vi.fn(),
       showBootError: vi.fn(),
+      clearResults: vi.fn(),
       setRunning: vi.fn(),
       showOutcome: vi.fn(),
       showVerdict: vi.fn(),
     },
     editor: {
       value: "",
+      modified: false,
       setValue: vi.fn(),
       refreshHighlight: vi.fn(),
       insertIdentifier: vi.fn(),
@@ -223,9 +236,15 @@ function setup(opts: MountOptions = {}) {
     imports: {
       find: vi.fn(),
       notice: vi.fn(() => ""),
-      replay: vi.fn(async () => {}),
+      restore: vi.fn(async () => {}),
+      discard: vi.fn(async () => {}),
+      names: vi.fn(() => []),
       remove: vi.fn(async () => {}),
       isModalOpen: vi.fn(() => false),
+      dispose: vi.fn(),
+    },
+    confirmDialog: {
+      ask: vi.fn(async () => true),
       dispose: vi.fn(),
     },
     tables: [{ name: "Album", columns: [] }],
@@ -252,7 +271,7 @@ describe("bench session", () => {
     const { session, ctx } = setup();
     await session.boot();
     expect(ctx.engine.load).toHaveBeenCalledWith([]);
-    expect(ctx.imports.replay).toHaveBeenCalledOnce();
+    expect(ctx.imports.restore).toHaveBeenCalledOnce();
     expect(ctx.schema.refresh).toHaveBeenCalledOnce();
     expect(ctx.editor.setValue).toHaveBeenCalledWith("SELECT *\nFROM Album\nLIMIT 10;");
     expect(ctx.journal.refresh).toHaveBeenCalledOnce();
@@ -265,7 +284,7 @@ describe("bench session", () => {
     ctx.fixture = { id: "chinook", title: "Chinook", sql: "CREATE TABLE t(x);" };
     await session.boot();
     expect(ctx.engine.load).toHaveBeenCalledWith(["CREATE TABLE t(x);"]);
-    expect(ctx.imports.replay).toHaveBeenCalledOnce();
+    expect(ctx.imports.restore).toHaveBeenCalledOnce();
     expect(ctx.schema.refresh).toHaveBeenCalledOnce();
     expect(element("dataset-chip").textContent).toBe("Chinook · sample data");
     expect(element("dataset-chip").hidden).toBe(false);
@@ -319,7 +338,7 @@ describe("bench session", () => {
     expect(ctx.ui.showStopped).toHaveBeenCalledOnce();
     expect(ctx.engine.respawn).toHaveBeenCalledOnce();
     expect(ctx.engine.load).toHaveBeenCalledWith([]);
-    expect(ctx.imports.replay).toHaveBeenCalledOnce();
+    expect(ctx.imports.restore).toHaveBeenCalledOnce();
     expect(ctx.schema.refresh).toHaveBeenCalledOnce();
     expect(ctx.ui.setStatus).toHaveBeenNthCalledWith(1, recoveryProgressMessage("stop"));
     expect(ctx.ui.setStatus).toHaveBeenLastCalledWith(recoveryDoneMessage("stop"));
@@ -366,7 +385,33 @@ describe("bench session", () => {
     await expect(session.setDataset("chinook")).resolves.toBe("chinook");
     expect(element("dataset-chip").textContent).toBe("Chinook · sample data");
     expect(ctx.engine.load).toHaveBeenCalledWith(["CREATE TABLE t(x);"]);
+    expect(ctx.imports.discard).toHaveBeenCalledOnce();
     expect(ctx.schema.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("routes pending-work confirmations through the confirm dialog", async () => {
+    const { session, ctx } = setup();
+    await session.boot();
+    ctx.fixture = { id: "ecommerce", title: "E-commerce", sql: "CREATE TABLE t(x);" };
+    ctx.imports.names.mockReturnValue(["people"]);
+    ctx.confirmDialog.ask.mockResolvedValue(false);
+    await session.run("CREATE TABLE t (x)");
+    ctx.engine.load.mockClear();
+
+    await expect(session.setDataset("ecommerce")).resolves.toBe("empty");
+    expect(ctx.confirmDialog.ask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Switch to E-commerce?",
+        message: expect.stringContaining('Imported table "people" will be discarded.'),
+      }),
+    );
+    expect(ctx.engine.load).not.toHaveBeenCalled();
+
+    await expect(session.clearDataset()).resolves.toBe(false);
+    expect(ctx.confirmDialog.ask).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Switch to no sample data?" }),
+    );
+    expect(ctx.engine.load).not.toHaveBeenCalled();
   });
 
   it("clears to no sample data and hides the dataset chip", async () => {
@@ -387,15 +432,15 @@ describe("bench session", () => {
   it("loads the empty-state sample through the dataset switch path", async () => {
     const { session, ctx, element } = setup();
     await session.boot();
-    ctx.fixture = { id: "demo", title: "Demo shop", sql: "CREATE TABLE t(x);" };
+    ctx.fixture = { id: "ecommerce", title: "E-commerce", sql: "CREATE TABLE t(x);" };
 
     element("empty-load-sample").click();
     await until(() => ctx.journal.recordEvent.mock.calls.length > 0);
 
     expect(ctx.engine.load).toHaveBeenLastCalledWith(["CREATE TABLE t(x);"]);
-    expect(element("dataset-chip").textContent).toBe("Demo shop · sample data");
+    expect(element("dataset-chip").textContent).toBe("E-commerce · sample data");
     expect(ctx.journal.recordEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "dataset-reset", fixture: "demo" }),
+      expect.objectContaining({ type: "dataset-reset", fixture: "ecommerce" }),
     );
   });
 
@@ -415,6 +460,7 @@ describe("bench session", () => {
     expect(theme.dispose).toHaveBeenCalledOnce();
     expect(ctx.views.dispose).toHaveBeenCalledOnce();
     expect(ctx.imports.dispose).toHaveBeenCalledOnce();
+    expect(ctx.confirmDialog.dispose).toHaveBeenCalledOnce();
     expect(ctx.engine.dispose).toHaveBeenCalledOnce();
     expect(ctx.csv.dispose).toHaveBeenCalledOnce();
     expect(host.classList.remove).toHaveBeenCalledWith("bench", "dragging");

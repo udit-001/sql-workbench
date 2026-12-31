@@ -3,6 +3,7 @@ import { attachEditorKeys } from "./editor-keys";
 
 export interface SqlEditor {
   readonly value: string;
+  readonly modified: boolean;
   setValue(value: string, options?: { clearCaret?: boolean }): void;
   refreshHighlight(): void;
   insertIdentifier(identifier: string): void;
@@ -14,6 +15,12 @@ export function createSqlEditor(
   highlightCode: HTMLElement,
 ): SqlEditor {
   const scope = editor.getRootNode() as Document | ShadowRoot;
+  let baseline = editor.value;
+  let isModified = false;
+
+  function syncModified(): void {
+    isModified = editor.value !== baseline;
+  }
 
   function refreshHighlight(): void {
     highlightCode.replaceChildren(
@@ -31,6 +38,7 @@ export function createSqlEditor(
   }
 
   editor.addEventListener("input", refreshHighlight);
+  editor.addEventListener("input", syncModified);
   editor.addEventListener("scroll", () => {
     highlightLayer.scrollTop = editor.scrollTop;
     highlightLayer.scrollLeft = editor.scrollLeft;
@@ -76,14 +84,20 @@ export function createSqlEditor(
     editor.focus({ preventScroll: true });
     editor.setSelectionRange(newCaret, newCaret);
     refreshHighlight(); // setRangeText doesn't fire input
+    syncModified();
   }
 
   return {
     get value() {
       return editor.value;
     },
+    get modified() {
+      return isModified;
+    },
     setValue(value, options) {
       editor.value = value;
+      baseline = value;
+      isModified = false;
       if (options?.clearCaret) caret = null;
       refreshHighlight();
     },

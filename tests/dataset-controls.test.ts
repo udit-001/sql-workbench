@@ -28,11 +28,13 @@ describe("dataset controls adapter", () => {
 
     expect(ctx.datasetChip.textContent).toBe("Chinook · sample data");
     expect(ctx.datasetChip.hidden).toBe(false);
+    expect(ctx.resetButton.title).toBe("Restore the original Chinook sample data");
 
     ctx.controls.hideDataset();
 
     expect(ctx.datasetChip.textContent).toBe("");
     expect(ctx.datasetChip.hidden).toBe(true);
+    expect(ctx.resetButton.title).toBe("Reset to an empty database — saved CSV imports stay");
   });
 
   it("toggles the reset button busy state", () => {

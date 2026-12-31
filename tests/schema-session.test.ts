@@ -40,7 +40,6 @@ function setup(
       rendered.push({ tables, title });
     }),
     renderDiagram: vi.fn(),
-    setEmpty: vi.fn(),
   };
   let title = "Old";
   const session = createSchemaSession({
@@ -112,7 +111,7 @@ describe("SchemaSession", () => {
     expect(ctx.rendered[0]).toMatchObject({ title: "Old" });
   });
 
-  it("marks imported tables and reports empty-state and count changes once per change", async () => {
+  it("marks imported tables and reports count changes once per change", async () => {
     const engine = schemaEngine(() => tableNames("books"));
     const record: ImportedTable = {
       name: "books",
@@ -130,7 +129,6 @@ describe("SchemaSession", () => {
     });
 
     await ctx.session.refresh();
-    expect(ctx.renderer.setEmpty).toHaveBeenCalledWith(false);
     expect(onStateChange).toHaveBeenCalledWith({ tableCount: 1 });
     expect(ctx.session.tableCount).toBe(1);
     expect(ctx.rendered[0]?.tables[0]).toMatchObject({
@@ -140,8 +138,20 @@ describe("SchemaSession", () => {
     });
 
     await ctx.session.refresh();
-    expect(ctx.renderer.setEmpty).toHaveBeenCalledTimes(1);
     expect(onStateChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the initial empty workspace once", async () => {
+    const engine = schemaEngine(() => tableNames());
+    const onStateChange = vi.fn();
+    const ctx = setup(engine, { onStateChange });
+
+    await ctx.session.refresh();
+    await ctx.session.refresh();
+
+    expect(onStateChange).toHaveBeenCalledOnce();
+    expect(onStateChange).toHaveBeenCalledWith({ tableCount: 0 });
+    expect(ctx.session.tableCount).toBe(0);
   });
 
   it("renders the diagram only when activated and again after a schema change", async () => {

@@ -16,6 +16,7 @@ function setup() {
     setStatus: vi.fn(),
     showStopped: vi.fn(),
     showBootError: vi.fn(),
+    clearResults: vi.fn(),
   };
   const attempts = { run: vi.fn(async () => {}), check: vi.fn(async () => {}) };
   const engine = {

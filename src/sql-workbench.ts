@@ -130,10 +130,10 @@ export class SqlWorkbench extends HTMLElement {
     return this.require().setDataset(ref);
   }
 
-  /** Replace the current dataset with an empty database; saved CSV imports replay. */
-  async clearDataset(): Promise<void> {
-    await this.require().clearDataset();
-    this.removeAttribute("dataset");
+  async clearDataset(): Promise<boolean> {
+    const cleared = await this.require().clearDataset();
+    if (cleared) this.removeAttribute("dataset");
+    return cleared;
   }
 
   /** The whole session journal as Markdown. */

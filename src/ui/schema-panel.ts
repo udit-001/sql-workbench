@@ -33,6 +33,7 @@ export class SchemaPanel {
     this.container.replaceChildren();
 
     const label = document.createElement("div");
+    label.id = "schema-label";
     label.className = "ds-label";
     label.textContent = `Tables · ${datasetTitle}`;
     label.setAttribute("tabindex", "-1");

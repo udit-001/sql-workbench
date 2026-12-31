@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildImportScript, parseCsv } from "../src/bench-kit/csv";
-import { listImportedTables, saveImportedTable, type ImportedTable } from "../src/bench-kit/csv-store";
+import {
+  loadImportedTables,
+  saveImportedTables,
+  type ImportedTable,
+} from "../src/bench-kit/csv-store";
 import { createCsvTables, CsvImportEngineFailure } from "../src/bench-kit/csv-tables";
 import { FakeEngine, errorOutcome, okOutcome } from "../src/bench-kit/fake-engine";
+import { openKv } from "../src/bench-kit/idb-kv";
 import { WorkerRpcError } from "../src/bench-kit/wasm/worker-rpc";
 
 const builder = {
@@ -38,7 +43,7 @@ function saved(name: string): ImportedTable {
   };
 }
 
-function setup(handler: ConstructorParameters<typeof FakeEngine>[0], dead = false) {
+function setup(handler: ConstructorParameters<typeof FakeEngine>[0], dead = false, datasetId = "demo") {
   const namespace = `csv-tables-${Math.random().toString(36).slice(2)}`;
   const events: unknown[] = [];
   const recordEvent = vi.fn(async (event: unknown) => {
@@ -49,11 +54,12 @@ function setup(handler: ConstructorParameters<typeof FakeEngine>[0], dead = fals
   const tables = createCsvTables({
     engine,
     csv: builder,
+    datasetId: () => datasetId,
     namespace,
     recordEvent,
     refreshSchema,
   });
-  return { tables, engine, namespace, recordEvent, refreshSchema, events };
+  return { tables, engine, namespace, recordEvent, refreshSchema, events, datasetId };
 }
 
 function conflictHandler(conflicts: string[]) {
@@ -82,7 +88,7 @@ describe("CsvTables", () => {
     );
     expect(ctx.recordEvent).not.toHaveBeenCalled();
     expect(ctx.refreshSchema).not.toHaveBeenCalled();
-    expect(await listImportedTables(ctx.namespace)).toEqual([]);
+    expect(await loadImportedTables("demo", ctx.namespace)).toEqual([]);
   });
 
   it("imports a new table, records its event, refreshes the schema, and replaces it on re-import", async () => {
@@ -91,11 +97,14 @@ describe("CsvTables", () => {
     const first = await ctx.tables.importTable("people.csv", selection("people"));
     expect(first).toMatchObject({ name: "people", filename: "people.csv", rows: 1 });
     expect(ctx.tables.find("PEOPLE")).toEqual(first);
+    expect(ctx.tables.names()).toEqual(["people"]);
     expect(ctx.events).toEqual([
       expect.objectContaining({ type: "csv-import", name: "people", rows: 1 }),
     ]);
     expect(ctx.refreshSchema).toHaveBeenCalledOnce();
-    expect(await listImportedTables(ctx.namespace)).toEqual([first]);
+    expect(await loadImportedTables("demo", ctx.namespace)).toEqual([first]);
+    const kv = await openKv(ctx.namespace);
+    expect(await kv.get("csv-tables")).toEqual({ datasetId: "demo", tables: [first] });
 
     await ctx.tables.importTable("people-2.csv", selection("people", "id,name\n2,Lin"));
     const script = ctx.engine.runCalls.at(-1) ?? "";
@@ -103,7 +112,8 @@ describe("CsvTables", () => {
     expect(ctx.recordEvent).toHaveBeenCalledTimes(2);
     expect(ctx.refreshSchema).toHaveBeenCalledTimes(2);
     expect(ctx.tables.find("people")).toMatchObject({ filename: "people-2.csv" });
-    expect(await listImportedTables(ctx.namespace)).toHaveLength(1);
+    expect(ctx.tables.names()).toEqual(["people"]);
+    expect(await loadImportedTables("demo", ctx.namespace)).toHaveLength(1);
   });
 
   it("surfaces engine errors verbatim and wraps engine crashes with recovery guidance", async () => {
@@ -127,29 +137,44 @@ describe("CsvTables", () => {
     expect((caught as CsvImportEngineFailure).recoverable).toBe(false);
     expect(errorLog).toHaveBeenCalledOnce();
 
-    const dead = setup((sql) => {
-      if (sql.includes("main.sqlite_schema")) return okOutcome({ columns: [], rows: [] });
-      return Promise.reject(new WorkerRpcError("dead"));
-    }, true);
+    const dead = setup(
+      (sql) => {
+        if (sql.includes("main.sqlite_schema")) return okOutcome({ columns: [], rows: [] });
+        return Promise.reject(new WorkerRpcError("dead"));
+      },
+      true,
+    );
     await expect(dead.tables.importTable("bad.csv", selection("bad"))).rejects.toMatchObject({
       cause: expect.any(WorkerRpcError),
       recoverable: true,
     });
   });
 
-  it("replays saved tables, skips conflicts, and reports restore notices", async () => {
+  it("restores matching saved tables, logs conflicts, and drops the skipped-CSV notice wording", async () => {
     const ctx = setup(conflictHandler(["customer"]));
     const notes = saved("notes");
-    await saveImportedTable(notes, ctx.namespace);
-    await saveImportedTable(saved("customer"), ctx.namespace);
+    await saveImportedTables("demo", [notes, saved("customer")], ctx.namespace);
 
-    await ctx.tables.replay();
+    await ctx.tables.restore();
 
     expect(ctx.tables.find("notes")).toEqual(notes);
+    expect(ctx.tables.names()).toEqual(["notes"]);
     expect(ctx.tables.find("customer")).toBeUndefined();
-    expect(ctx.tables.notice()).toBe(
-      "Skipped saved CSVs with names in use: customer (still saved)",
+    expect(ctx.tables.notice()).toBe("");
+    expect(console.warn).toHaveBeenCalledWith(
+      '[sql-workbench] could not restore imported table "customer": name already in use',
     );
+  });
+
+  it("restores nothing when the saved record belongs to another dataset", async () => {
+    const ctx = setup(conflictHandler([]));
+    await saveImportedTables("other", [saved("notes")], ctx.namespace);
+
+    await ctx.tables.restore();
+
+    expect(ctx.tables.find("notes")).toBeUndefined();
+    expect(ctx.tables.names()).toEqual([]);
+    expect(await openKv(ctx.namespace).then((kv) => kv.get("csv-tables"))).toBeUndefined();
   });
 
   it("reports failed restores in the notice and logs each failure", async () => {
@@ -158,10 +183,10 @@ describe("CsvTables", () => {
       if (sql.includes('"broken"')) return errorOutcome("disk full");
       return okOutcome({ columns: [], rows: [] });
     });
-    await saveImportedTable(saved("broken"), ctx.namespace);
+    await saveImportedTables("demo", [saved("broken")], ctx.namespace);
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await ctx.tables.replay();
+    await ctx.tables.restore();
 
     expect(ctx.tables.find("broken")).toBeUndefined();
     expect(ctx.tables.notice()).toBe("Could not restore: broken — see console");
@@ -170,20 +195,52 @@ describe("CsvTables", () => {
     );
   });
 
-  it("removes a live table, drops it, deletes storage, and schedules a schema refresh", async () => {
+  it("does not crash when restore fails at the engine boundary", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const ctx = setup((sql) => {
+      if (sql.includes("main.sqlite_schema")) throw new Error("worker stalled");
+      return okOutcome({ columns: [], rows: [] });
+    });
+    await saveImportedTables("demo", [saved("notes")], ctx.namespace);
+
+    await expect(ctx.tables.restore()).resolves.toBeUndefined();
+    expect(ctx.tables.names()).toEqual([]);
+    expect(errorLog).toHaveBeenCalled();
+  });
+
+  it("discard clears the live map and persisted record", async () => {
+    const ctx = setup(conflictHandler([]));
+    await ctx.tables.importTable("people.csv", selection("people"));
+    expect(ctx.tables.names()).toEqual(["people"]);
+
+    await ctx.tables.discard();
+
+    expect(ctx.tables.find("people")).toBeUndefined();
+    expect(ctx.tables.names()).toEqual([]);
+    expect(await loadImportedTables("demo", ctx.namespace)).toEqual([]);
+    expect(await openKv(ctx.namespace).then((kv) => kv.get("csv-tables"))).toBeUndefined();
+  });
+
+  it("removes a live table, drops it, saves the remaining snapshot, and clears storage when none remain", async () => {
     const ctx = setup(conflictHandler([]));
     expect(await ctx.tables.remove("missing")).toEqual({ status: "missing" });
 
     await ctx.tables.importTable("people.csv", selection("people"));
+    await ctx.tables.importTable("notes.csv", selection("notes"));
     ctx.recordEvent.mockClear();
     ctx.refreshSchema.mockClear();
 
     expect(await ctx.tables.remove("people")).toEqual({ status: "removed" });
     expect(ctx.engine.runCalls.at(-1)).toBe('DROP TABLE IF EXISTS "people";');
     expect(ctx.tables.find("people")).toBeUndefined();
-    expect(await listImportedTables(ctx.namespace)).toEqual([]);
+    expect(ctx.tables.names()).toEqual(["notes"]);
+    expect(await loadImportedTables("demo", ctx.namespace)).toEqual([expect.objectContaining({ name: "notes" })]);
     expect(ctx.refreshSchema).toHaveBeenCalledOnce();
     expect(ctx.events.at(-1)).toMatchObject({ type: "csv-import-removed", name: "people" });
+
+    expect(await ctx.tables.remove("notes")).toEqual({ status: "removed" });
+    expect(ctx.tables.names()).toEqual([]);
+    expect(await openKv(ctx.namespace).then((kv) => kv.get("csv-tables"))).toBeUndefined();
   });
 
   it("reports a failed drop and leaves the registry intact", async () => {
@@ -202,6 +259,7 @@ describe("CsvTables", () => {
       message: "database is locked",
     });
     expect(ctx.tables.find("people")).toBeDefined();
+    expect(ctx.tables.names()).toEqual(["people"]);
     expect(ctx.refreshSchema).not.toHaveBeenCalled();
     expect(ctx.recordEvent).not.toHaveBeenCalled();
   });

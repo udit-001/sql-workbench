@@ -139,6 +139,46 @@ describe("ImportModal import lifecycle", () => {
     expect(modal.isOpen()).toBe(true);
   });
 
+  it("keeps the recovery error visible and re-enables its action when recovery is cancelled", async () => {
+    const { document, elements, modal } = setupImportModal();
+    const action = vi.fn(async () => false);
+    modal.onExecute(async () => {
+      throw new ImportRecoveryError("orders is already in use", "Use no sample data", action);
+    });
+    await modal.openFor("orders.csv", CSV);
+
+    elements.importButton.dispatch("click");
+    await flush();
+    const [, button] = elements.errorBox.children as FakeElement[];
+
+    button?.dispatch("click");
+    await flush();
+
+    expect(action).toHaveBeenCalledOnce();
+    expect(elements.errorBox.hidden).toBe(false);
+    expect(button?.disabled).toBe(false);
+    expect(button?.textContent).toBe("Use no sample data");
+    expect(document.activeElement).not.toBe(elements.importButton);
+    expect(modal.isOpen()).toBe(true);
+  });
+
+  it("clears a conflict error when the table name is edited", async () => {
+    const { elements, modal } = setupImportModal();
+    modal.onExecute(async () => {
+      throw new Error("people is already in use — pick another table name.");
+    });
+    await modal.openFor("people.csv", CSV);
+
+    elements.importButton.dispatch("click");
+    await flush();
+    expect(elements.errorBox.hidden).toBe(false);
+
+    elements.nameInput.dispatch("input");
+
+    expect(elements.errorBox.hidden).toBe(true);
+    expect(elements.errorBox.textContent).toBe("");
+  });
+
   it("runs the completion hook registered when the import started", async () => {
     const { elements, modal } = setupImportModal();
     const gate = deferred();

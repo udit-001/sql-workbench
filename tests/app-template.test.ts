@@ -13,4 +13,20 @@ describe("BENCH_TEMPLATE contracts", () => {
   it("includes a Cancel all control for the import queue", () => {
     expect(BENCH_TEMPLATE).toMatch(/<button[^>]*id="import-cancel-all"[^>]*>Cancel all<\/button>/);
   });
+
+  it("marks the confirm dialog as a labelled and described alertdialog", () => {
+    const overlayAt = BENCH_TEMPLATE.indexOf('id="confirm-overlay"');
+    const importAt = BENCH_TEMPLATE.indexOf('id="import-overlay"');
+    expect(overlayAt).toBeGreaterThan(importAt);
+    const dialog = /<div[^>]*role="alertdialog"[^>]*>/.exec(BENCH_TEMPLATE)?.[0] ?? "";
+    expect(dialog).toContain('aria-modal="true"');
+    const labelledBy = /aria-labelledby="([^"]+)"/.exec(dialog)?.[1];
+    const describedBy = /aria-describedby="([^"]+)"/.exec(dialog)?.[1];
+    expect(labelledBy).toBe("confirm-title");
+    expect(describedBy).toBe("confirm-message");
+    expect(BENCH_TEMPLATE).toContain(`id="${labelledBy}"`);
+    expect(BENCH_TEMPLATE).toContain(`id="${describedBy}"`);
+    expect(BENCH_TEMPLATE).toContain('id="confirm-cancel"');
+    expect(BENCH_TEMPLATE).toContain('id="confirm-ok"');
+  });
 });

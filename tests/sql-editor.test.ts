@@ -134,4 +134,42 @@ describe("SQL editor surface", () => {
     surface.insertIdentifier("z");
     expect(editor.value).toBe("xy z");
   });
+
+  it("tracks user edits against the programmatic baseline", () => {
+    const { editor, surface } = setup("SELECT 1");
+    expect(surface.modified).toBe(false);
+
+    editor.value = "SELECT 2";
+    editor.dispatch("input");
+    expect(surface.modified).toBe(true);
+
+    editor.value = "SELECT 1";
+    editor.dispatch("input");
+    expect(surface.modified).toBe(false);
+
+    surface.setValue("SELECT 3");
+    expect(surface.modified).toBe(false);
+
+    editor.value = "SELECT 3 " + "-- edited";
+    editor.dispatch("input");
+    expect(surface.modified).toBe(true);
+
+    surface.setValue("SELECT 4");
+    expect(surface.modified).toBe(false);
+  });
+
+  it("marks the editor modified after inserting an identifier", () => {
+    const { editor, surface } = setup("SELECTFROM");
+    editor.root.activeElement = editor;
+    editor.selectionStart = 6;
+    editor.selectionEnd = 6;
+    editor.dispatch("keyup");
+
+    expect(surface.modified).toBe(false);
+    surface.insertIdentifier("region");
+    expect(surface.modified).toBe(true);
+
+    surface.setValue("SELECT region FROM");
+    expect(surface.modified).toBe(false);
+  });
 });

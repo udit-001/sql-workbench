@@ -374,9 +374,13 @@
         Drop one or many CSV files onto the bench (or use the Import CSV button). Each file opens
         a confirm dialog with a preview, an auto-derived table name, delimiter, and header toggle;
         parsing runs in a worker with progress, and the remaining files stay queued while one
-        imports. Imports are capped at 50 MB per file, persist per <code>namespace</code>, and
-        show up in the schema panel and diagram with a <code>yours</code> badge. Remove an imported
-        table from the schema panel: it asks for confirmation and drops the stored CSV too.
+        imports. Imports are capped at 50 MB per file, belong only to the currently loaded dataset,
+        and show up in the schema panel and diagram with a <code>yours</code> badge. Reloading or
+        resetting the same dataset restores its saved imports. Switching datasets or clearing to no
+        sample data discards them after a confirmation, and never replays them into the new one.
+        Remove an imported table from the schema panel: it asks for confirmation, drops the
+        stored CSV, and clears the last query result; when no tables remain, the Get started state
+        fills the Results area.
       </p>
 
       <h2 id="theme">It matches your app, not the other way round</h2>
@@ -432,12 +436,11 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
       <p class="desc"><strong>Bundled samples</strong> — served from
         <code>public/fixtures/</code> and listed in the
         <a href="standalone.html">the standalone page</a> dataset picker
-        (which also offers <strong>No sample data — start from scratch</strong>):</p>
+        (which also offers <strong>No sample data</strong>):</p>
       <table style="margin-bottom: var(--space-3)">
         <tr><th>Dataset</th><th>What it holds</th></tr>
         <tr><td><code>bookshop</code></td><td>2 tables: 64 books, 28 authors. First SELECT, WHERE, ORDER BY, LIKE, IS NULL.</td></tr>
         <tr><td><code>ecommerce</code></td><td>4 tables: customers, products, orders, order_items with foreign keys. Joins and grouping.</td></tr>
-        <tr><td><code>demo</code></td><td>4 tables: a compact shop (5 customers, 8 orders) for quick JOIN and GROUP BY practice.</td></tr>
         <tr><td><code>bike-rentals</code></td><td>3 tables: JOIN, LEFT JOIN, GROUP BY, HAVING, self-join, strftime grouping.</td></tr>
         <tr><td><code>food-delivery</code></td><td>4 tables: strftime, CASE WHEN, subqueries, CTEs, window functions, COALESCE.</td></tr>
         <tr><td><code>chinook</code></td><td>11 tables: a real music-store schema (artists, albums, tracks, customers, invoices), MIT licensed.</td></tr>
@@ -458,7 +461,7 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
   "id": "ecommerce",
   "kind": "sqlite-dataset",
   "version": 1,
-  "title": "E-commerce sample",
+  "title": "E-commerce",
   "description": "A tiny web shop: customers place orders.",
   "reset": {
     "sql": "CREATE TABLE ... ; INSERT INTO ..."
@@ -474,15 +477,19 @@ sql-workbench::part(run-button) { border-radius: 999px; }</code></pre>
       <p class="desc">
         Hosts can switch datasets without a reload with <code>setDataset(ref)</code>: it fetches,
         re-seeds, refreshes the schema, resets the editor to a starter query, and clears any loaded
-        problem. A bad ref rejects with a plain-language error and leaves the current dataset in
-        place. <code>clearDataset()</code> does the same for an empty database: saved CSV imports
-        replay and the journal keeps its events.
+        problem. If data changes, editor SQL, or imported tables would be lost, the user confirms
+        first; cancelling leaves the current dataset in place and resolves to its id. Accepting
+        discards the current imported tables and loads the target seed only. A bad ref rejects with
+        a plain-language error and leaves the current dataset in place. <code>clearDataset()</code>
+        does the same for an empty database, resolves <code>true</code> when switched or
+        <code>false</code> when cancelled, and the journal keeps its events. Reset keeps the
+        current dataset's saved CSV imports.
       </p>
 
       <h2 id="empty">Empty state: start from scratch</h2>
       <p class="desc">
         Omit <code>dataset</code> and the bench starts empty: no tables, no data, and a
-        <strong>Load sample dataset</strong> button that loads the bundled <code>demo</code> sample
+        <strong>Load sample dataset</strong> button that loads the bundled <code>ecommerce</code> sample
         through the same dataset switch as the picker. Users can also create a table with SQL. Try it
         below; this embed also opts into <code>autofocus</code>:
       </p>
@@ -546,9 +553,9 @@ const md = await bench.exportMarkdown();  // paste-ready practice log</code></pr
             <tr><td><code>setProblem(p)</code></td><td>swap the problem slot (agent navigation); <code>null</code> returns to the plain runner</td></tr>
             <tr><td><code>runGraded(sql, opts)</code></td><td>Check answer + verdict in one call, attributed</td></tr>
             <tr><td><code>loadedProblem</code></td><td>the loaded problem, or null</td></tr>
-            <tr><td><code>reset()</code></td><td>restores the dataset's seed data</td></tr>
-            <tr><td><code>setDataset(ref)</code></td><td>switch dataset without a reload; rejects leaving the current one in place</td></tr>
-            <tr><td><code>clearDataset()</code></td><td>replace the dataset with an empty database; saved CSV imports replay</td></tr>
+            <tr><td><code>reset()</code></td><td>restores the dataset's seed data and matching saved CSV imports</td></tr>
+            <tr><td><code>setDataset(ref)</code></td><td>switch dataset without a reload, confirming before discarding work; resolves to the current id on cancel</td></tr>
+            <tr><td><code>clearDataset()</code></td><td>replace the dataset with an empty database after confirmation; resolves <code>false</code> when cancelled</td></tr>
             <tr><td><code>events()</code></td><td>journal entries, newest first</td></tr>
             <tr><td><code>exportMarkdown()</code></td><td>journal as a Markdown practice log</td></tr>
             <tr><td><code>setTheme(t)</code></td><td><code>"light"</code> or <code>"dark"</code></td></tr>
@@ -562,7 +569,8 @@ const md = await bench.exportMarkdown();  // paste-ready practice log</code></pr
       <h2 id="privacy">Where the data lives</h2>
       <p class="desc">
         Everything runs in the learner's browser: SQLite in memory inside the tab, the journal
-        and imported CSVs in IndexedDB under your <code>namespace</code>. No server, no telemetry.
+        and the current dataset's imported CSVs in IndexedDB under your <code>namespace</code>. No
+        server, no telemetry.
       </p>
 
       <footer class="page">
