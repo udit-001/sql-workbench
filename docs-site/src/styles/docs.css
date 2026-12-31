@@ -27,6 +27,9 @@
   --sidebar-accent-foreground: oklch(0.468 0.202 268.48);
   --sidebar-border: oklch(0.899 0.015 260.73);
   --sidebar-ring: oklch(0.530 0.205 269.31);
+  --success: oklch(0.52 0.14 150);
+  --destructive-ink: oklch(0.47 0.2 27.3);
+  --syntax-number: oklch(0.55 0.15 70);
 }
 
 .dark {
@@ -56,6 +59,29 @@
   --sidebar-accent-foreground: oklch(0.803 0.100 277.01);
   --sidebar-border: oklch(0.281 0.030 265.12);
   --sidebar-ring: oklch(0.722 0.145 274.81);
+  --success: oklch(0.78 0.12 150);
+  --destructive-ink: oklch(0.82 0.13 22.2);
+  --syntax-number: oklch(0.80 0.12 75);
+}
+
+sql-workbench {
+  --wb-bg: var(--background);
+  --wb-surface: var(--card);
+  --wb-border: var(--border);
+  --wb-divider: var(--border);
+  --wb-text: var(--foreground);
+  --wb-strong: var(--card-foreground);
+  --wb-heading: var(--card-foreground);
+  --wb-muted: var(--muted-foreground);
+  --wb-accent: var(--primary);
+  --wb-ok: var(--success);
+  --wb-err: var(--destructive);
+  --wb-err-ink: var(--destructive-ink);
+  --wb-err-bg: color-mix(in oklch, var(--destructive) 14%, var(--background));
+  --wb-kw: var(--accent-foreground);
+  --wb-str: var(--success);
+  --wb-num: var(--syntax-number);
+  --wb-com: var(--muted-foreground);
 }
 
 #content article > div.mx-auto {
