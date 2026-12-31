@@ -10,10 +10,17 @@ describe("outcome factories", () => {
     });
     expect(outcome).toEqual({
       kind: "ok",
-      columns: ["id", "name"],
-      rows: [[1, "ada"], [2, null]],
-      rowCount: 2,
-      truncated: false,
+      statements: [
+        {
+          kind: "ok",
+          sql: "",
+          columns: ["id", "name"],
+          rows: [[1, "ada"], [2, null]],
+          rowCount: 2,
+          truncated: false,
+          ms: 3,
+        },
+      ],
       ms: 3,
     });
   });
@@ -21,6 +28,8 @@ describe("outcome factories", () => {
   it("errorOutcome wraps a verbatim message", () => {
     expect(errorOutcome("no such table: foo")).toEqual({
       kind: "error",
+      statements: [{ kind: "error", sql: "", message: "no such table: foo", ms: 0 }],
+      ms: 0,
       message: "no such table: foo",
     });
   });
@@ -35,7 +44,7 @@ describe("FakeEngine", () => {
     );
 
     const hit = await engine.run("SELECT * FROM customers");
-    expect(hit).toMatchObject({ kind: "ok", rowCount: 1 });
+    expect(hit).toMatchObject({ kind: "ok", statements: [{ kind: "ok", rowCount: 1 }] });
 
     const miss = await engine.run("SELECT * FROM nope");
     expect(miss).toMatchObject({ kind: "error" });

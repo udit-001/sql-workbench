@@ -18,8 +18,9 @@ function toSqlValue(cell: unknown): SqlValue {
 const engine: Engine = {
   async run(sql) {
     try {
-      const rows = db.exec(sql, { rowMode: "array", returnValue: "resultRows" });
-      return okOutcome({ columns: [], rows: rows.map((row) => row.map(toSqlValue)) });
+      const columns: string[] = [];
+      const rows = db.exec({ sql, rowMode: "array", columnNames: columns, returnValue: "resultRows" });
+      return okOutcome({ columns, rows: rows.map((row) => row.map(toSqlValue)) });
     } catch (error) {
       return errorOutcome((error as Error).message);
     }
@@ -58,13 +59,19 @@ describe("restoring saved CSVs after seeding", () => {
     expect(result.conflicts).toEqual(["books"]);
     expect(result.failures).toEqual([]);
     expect(result.restored).toEqual(new Map([["notes", notes]]));
-    expect(await engine.run("SELECT title FROM books")).toMatchObject({ rows: [["Sample book"]] });
-    expect(await engine.run("SELECT title FROM notes")).toMatchObject({ rows: [["My note"]] });
+    expect(await engine.run("SELECT title FROM books")).toMatchObject({
+      statements: [{ rows: [["Sample book"]] }],
+    });
+    expect(await engine.run("SELECT title FROM notes")).toMatchObject({
+      statements: [{ rows: [["My note"]] }],
+    });
 
     db.exec("DROP TABLE books; DROP TABLE notes;");
     const retry = await restoreCsvImports(engine, records, builder);
     expect(retry.restored.get("books")).toEqual(books);
-    expect(await engine.run("SELECT title FROM books")).toMatchObject({ rows: [["Saved CSV book"]] });
+    expect(await engine.run("SELECT title FROM books")).toMatchObject({
+      statements: [{ rows: [["Saved CSV book"]] }],
+    });
   });
 
   it("detects views and indexes without ignoring valid names beginning with sqlite", async () => {
@@ -84,6 +91,8 @@ describe("restoring saved CSVs after seeding", () => {
     expect(result.conflicts).toEqual(["customer"]);
     expect(result.failures).toEqual([]);
     expect(result.restored.size).toBe(0);
-    expect(await engine.run("SELECT CustomerId FROM Customer")).toMatchObject({ rows: [[7]] });
+    expect(await engine.run("SELECT CustomerId FROM Customer")).toMatchObject({
+      statements: [{ rows: [[7]] }],
+    });
   });
 });

@@ -1,6 +1,6 @@
-import type { QueryOutcome } from "../bench-kit/engine";
+import type { ResultSet } from "../bench-kit/engine";
 
-export function renderResultTable(outcome: QueryOutcome): DocumentFragment {
+export function renderResultTable(outcome: Pick<ResultSet, "columns" | "rows">): DocumentFragment {
   const frag = document.createDocumentFragment();
   if (outcome.columns.length === 0) {
     const note = document.createElement("div");

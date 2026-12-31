@@ -1,20 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { matchExpectation, type Expectation } from "../src/bench-kit/verify";
-import { RESULT_ROW_CAP, type Outcome, type QueryOutcome } from "../src/bench-kit/engine";
+import { matchExpectation, type Expectation, type MatchResult } from "../src/bench-kit/verify";
+import {
+  RESULT_ROW_CAP,
+  type Outcome,
+  type SqlValue,
+  type StatementSuccess,
+} from "../src/bench-kit/engine";
 
 function okResult(
   columns: string[],
   rows: (string | number | bigint | null)[][],
-  overrides: Partial<QueryOutcome> = {},
+  overrides: Partial<StatementSuccess> & { match?: MatchResult } = {},
 ): Outcome {
-  return {
+  const { match, ...statementOverrides } = overrides;
+  const statement: StatementSuccess = {
     kind: "ok",
+    sql: "",
     columns,
-    rows: rows as QueryOutcome["rows"],
+    rows: rows as SqlValue[][],
     rowCount: rows.length,
     truncated: false,
     ms: 3,
-    ...overrides,
+    ...statementOverrides,
+  };
+  return {
+    kind: "ok",
+    statements: [statement],
+    ms: statement.ms,
+    ...(match ? { match } : {}),
+  };
+}
+
+function errorResult(message: string): Outcome {
+  return {
+    kind: "error",
+    statements: [{ kind: "error", sql: "", message, ms: 1 }],
+    ms: 1,
+    message,
   };
 }
 
@@ -123,12 +145,12 @@ describe("matchExpectation — rows", () => {
 
 describe("matchExpectation — expected errors", () => {
   it("passes when the run fails with the tested verbatim error (substring)", () => {
-    const outcome: Outcome = { kind: "error", message: "no such column: regon" };
+    const outcome: Outcome = errorResult("no such column: regon");
     expect(matchExpectation(outcome, { rows: [], error: "no such column" })).toEqual({ ok: true });
   });
 
   it("fails when a different error occurs, quoting nothing (verbatim surfaces elsewhere)", () => {
-    const r = matchExpectation({ kind: "error", message: "syntax error" }, { rows: [], error: "no such column" });
+    const r = matchExpectation(errorResult("syntax error"), { rows: [], error: "no such column" });
     expect(r).toEqual({ ok: false, kind: "error", detail: "failed with a different error than this problem tests for" });
   });
 
@@ -140,7 +162,7 @@ describe("matchExpectation — expected errors", () => {
 
 describe("matchExpectation — query errored against a rows test", () => {
   it("misses with a rows reason instead of crashing", () => {
-    const r = matchExpectation({ kind: "error", message: "no such table: books" }, { rows: [["x"]] });
+    const r = matchExpectation(errorResult("no such table: books"), { rows: [["x"]] });
     expect(r).toEqual({ ok: false, kind: "rows", detail: "the query failed before producing rows" });
   });
 });

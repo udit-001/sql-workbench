@@ -37,6 +37,6 @@ describe("table preview", () => {
 
     const outcome = await loadTablePreview(engine, "gone");
 
-    expect(outcome).toEqual({ kind: "error", message: "no such table: gone" });
+    expect(outcome).toEqual(errorOutcome("no such table: gone"));
   });
 });

@@ -30,7 +30,8 @@ const bench = document.querySelector("sql-workbench");
 
 const outcome = await bench.run("SELECT * FROM orders LIMIT 5");
 if (outcome?.kind === "ok") {
-  console.log(outcome.rowCount, outcome.rows);
+  const result = outcome.statements.at(-1);
+  console.log(result?.kind === "ok" ? result.rowCount : result?.message);
 } else if (outcome?.kind === "error") {
   console.log(outcome.message);
 }
@@ -43,20 +44,31 @@ if (outcome?.kind === "ok") {
 - Journals a `query` event with `mode: "run"` and the `actor` option (`"learner"` default).
 - Never grades, even when a problem is loaded.
 
-`Outcome` is either:
+`Outcome` is either a successful or failed run. Both carry every executed statement in order;
+the failing statement is included on errors.
 
 ```ts
-type Outcome =
+type StatementOutcome =
   | {
       kind: "ok";
+      sql: string;
       columns: string[];
       rows: SqlValue[][]; // at most 500 rows
       rowCount: number;   // total before cap
       truncated: boolean;
       ms: number;
-      match?: MatchResult;
     }
-  | { kind: "error"; message: string; match?: MatchResult };
+  | { kind: "error"; sql: string; message: string; ms: number };
+
+type Outcome =
+  | { kind: "ok"; statements: StatementOutcome[]; ms: number; match?: MatchResult }
+  | {
+      kind: "error";
+      statements: StatementOutcome[];
+      ms: number;
+      message: string;
+      match?: MatchResult;
+    };
 ```
 
 ## `runGraded(sql, opts?)`

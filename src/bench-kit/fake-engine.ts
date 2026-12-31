@@ -1,4 +1,11 @@
-import type { Engine, Outcome, QueryOutcome, RunOptions } from "./engine";
+import type {
+  Engine,
+  Outcome,
+  RunOptions,
+  SqlValue,
+  StatementOutcome,
+  StatementSuccess,
+} from "./engine";
 
 export type FakeHandler = (sql: string) => Outcome | Promise<Outcome>;
 
@@ -34,15 +41,19 @@ export class FakeEngine implements Engine {
   }
 }
 
-export function okOutcome(parts: {
+interface ResultParts {
   columns: string[];
-  rows: QueryOutcome["rows"];
+  rows: SqlValue[][];
   ms?: number;
   rowCount?: number;
   truncated?: boolean;
-}): QueryOutcome {
+  sql?: string;
+}
+
+export function okStatement(parts: ResultParts): StatementSuccess {
   return {
     kind: "ok",
+    sql: parts.sql ?? "",
     columns: parts.columns,
     rows: parts.rows,
     rowCount: parts.rowCount ?? parts.rows.length,
@@ -51,6 +62,15 @@ export function okOutcome(parts: {
   };
 }
 
+export function okOutcome(parts: ResultParts): Outcome {
+  const statement = okStatement(parts);
+  return { kind: "ok", statements: [statement], ms: statement.ms };
+}
+
+export function errorStatement(message: string, sql = ""): StatementOutcome {
+  return { kind: "error", sql, message, ms: 0 };
+}
+
 export function errorOutcome(message: string): Outcome {
-  return { kind: "error", message };
+  return { kind: "error", statements: [errorStatement(message)], ms: 0, message };
 }

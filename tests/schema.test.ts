@@ -16,8 +16,14 @@ function sqliteEngine(db: InstanceType<typeof sqlite.oo1.DB>): Engine {
   const engine: Engine = {
     async run(sql) {
       try {
-        const rows = db.exec(sql, { rowMode: "array", returnValue: "resultRows" });
-        return okOutcome({ columns: [], rows: rows.map((row) => row.map(toSqlValue)) });
+        const columns: string[] = [];
+        const rows = db.exec({
+          sql,
+          rowMode: "array",
+          columnNames: columns,
+          returnValue: "resultRows",
+        });
+        return okOutcome({ columns, rows: rows.map((row) => row.map(toSqlValue)) });
       } catch (error) {
         return errorOutcome((error as Error).message);
       }

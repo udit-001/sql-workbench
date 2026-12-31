@@ -6,12 +6,44 @@ import type { Problem } from "../src/bench-kit/problem";
 
 const okOutcome: Outcome = {
   kind: "ok",
-  columns: ["n"],
-  rows: [[1]],
-  rowCount: 1,
-  truncated: false,
+  statements: [
+    {
+      kind: "ok",
+      sql: "",
+      columns: ["n"],
+      rows: [[1]],
+      rowCount: 1,
+      truncated: false,
+      ms: 2,
+    },
+  ],
   ms: 2,
 };
+
+const twoRowsOutcome: Outcome = {
+  kind: "ok",
+  statements: [
+    {
+      kind: "ok",
+      sql: "",
+      columns: ["n"],
+      rows: [[1], [2]],
+      rowCount: 2,
+      truncated: false,
+      ms: 2,
+    },
+  ],
+  ms: 2,
+};
+
+function errorOutcome(message: string): Outcome {
+  return {
+    kind: "error",
+    statements: [{ kind: "error", sql: "", message, ms: 1 }],
+    ms: 1,
+    message,
+  };
+}
 
 const problem: Problem = {
   title: "Ratings per title",
@@ -91,10 +123,10 @@ describe("attempt journal", () => {
   it("a repeated Run with a different outcome or actor journals again", async () => {
     const { journal, recorder } = setup();
     await recorder.run("SELECT 1;", okOutcome, "learner");
-    await recorder.run("SELECT 1;", { ...okOutcome, rowCount: 2 }, "learner");
-    await recorder.run("SELECT 1;", { ...okOutcome, rowCount: 2 }, "agent");
-    await recorder.run("SELECT 1;", { kind: "error", message: "no such table: nope" }, "agent");
-    await recorder.run("SELECT 1;", { kind: "error", message: "no such column: x" }, "agent");
+    await recorder.run("SELECT 1;", twoRowsOutcome, "learner");
+    await recorder.run("SELECT 1;", twoRowsOutcome, "agent");
+    await recorder.run("SELECT 1;", errorOutcome("no such table: nope"), "agent");
+    await recorder.run("SELECT 1;", errorOutcome("no such column: x"), "agent");
 
     expect(await journal.list()).toHaveLength(5);
   });

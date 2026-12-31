@@ -1,15 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { gradeProblem, parseProblem } from "../src/bench-kit/problem";
-import type { Outcome, QueryOutcome } from "../src/bench-kit/engine";
+import type { Outcome, SqlValue, StatementSuccess } from "../src/bench-kit/engine";
 
 function okResult(rows: (string | number | null)[][]): Outcome {
-  return {
+  const statement: StatementSuccess = {
     kind: "ok",
+    sql: "",
     columns: ["name"],
-    rows: rows as QueryOutcome["rows"],
+    rows: rows as SqlValue[][],
     rowCount: rows.length,
     truncated: false,
     ms: 2,
+  };
+  return { kind: "ok", statements: [statement], ms: 2 };
+}
+
+function errorResult(message: string): Outcome {
+  return {
+    kind: "error",
+    statements: [{ kind: "error", sql: "", message, ms: 1 }],
+    ms: 1,
+    message,
   };
 }
 
@@ -71,7 +82,7 @@ describe("gradeProblem", () => {
   });
 
   it("misses an errored attempt, verbatim message stays in the query event", () => {
-    const { verdict } = gradeProblem(problem, { kind: "error", message: "no such table: books" });
+    const { verdict } = gradeProblem(problem, errorResult("no such table: books"));
     expect(verdict).toEqual({
       outcome: "miss",
       detail: "the query failed before producing rows",
@@ -82,7 +93,7 @@ describe("gradeProblem", () => {
     // Error-expectation tests come from the fixture side (hidden tests);
     // the declarative attribute carries rows only.
     const errProblem = { concept: "group-by", test: { rows: [], error: "no such column" } };
-    const { verdict } = gradeProblem(errProblem, { kind: "error", message: "no such column: regon" });
+    const { verdict } = gradeProblem(errProblem, errorResult("no such column: regon"));
     expect(verdict.outcome).toBe("pass");
   });
 });

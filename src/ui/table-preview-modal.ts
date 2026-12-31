@@ -1,6 +1,7 @@
 import type { Engine } from "../bench-kit/engine";
 import { formatCount } from "../bench-kit/format";
 import type { SchemaTable } from "../bench-kit/schema";
+import { lastResult } from "../bench-kit/run-outcome";
 import { loadTablePreview } from "../bench-kit/table-preview";
 import { renderResultTable } from "./result-table";
 
@@ -103,15 +104,17 @@ export function createTablePreviewModal(
       showError(outcome.message);
       return;
     }
-    meta.textContent = rowSummary(table.rowCount, outcome.rows.length);
-    if (outcome.rows.length === 0) {
+    const result = lastResult(outcome);
+    const rows = result?.rows ?? [];
+    meta.textContent = rowSummary(table.rowCount, rows.length);
+    if (rows.length === 0) {
       const empty = document.createElement("div");
       empty.className = "schema-empty";
       empty.textContent = "This table has no rows.";
       body.replaceChildren(empty);
       return;
     }
-    body.replaceChildren(renderResultTable(outcome));
+    if (result) body.replaceChildren(renderResultTable(result));
   }
 
   return {

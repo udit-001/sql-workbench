@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { QueryOutcome } from "../src/bench-kit/engine";
+import type { ResultSet } from "../src/bench-kit/engine";
 import { RESULT_FORMATS, type ExportFormatId } from "../src/bench-kit/result-export";
 import { createResultExportMenu } from "../src/ui/result-export-menu";
 import { FakeDocument, FakeElement, flush } from "./import-dom";
 
-function outcome(partial: Partial<QueryOutcome> = {}): QueryOutcome {
+function outcome(partial: Partial<ResultSet> = {}): ResultSet {
   return {
-    kind: "ok",
     columns: ["id", "name"],
     rows: [
       [1, "Ada"],
@@ -14,12 +13,11 @@ function outcome(partial: Partial<QueryOutcome> = {}): QueryOutcome {
     ],
     rowCount: 2,
     truncated: false,
-    ms: 1,
     ...partial,
   };
 }
 
-function expectedExports(table: QueryOutcome): Record<
+function expectedExports(table: ResultSet): Record<
   ExportFormatId,
   { text: string; filename: string; mime: string }
 > {
@@ -48,7 +46,7 @@ function expectedExports(table: QueryOutcome): Record<
 }
 
 function setup(
-  table: QueryOutcome,
+  table: ResultSet,
   hooks: {
     clipboardWrite?: (text: string) => Promise<void>;
     noClipboard?: boolean;

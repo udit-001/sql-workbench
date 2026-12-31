@@ -6,10 +6,17 @@ import type { Problem } from "../src/bench-kit/problem";
 
 const okOutcome: Outcome = {
   kind: "ok",
-  columns: ["n"],
-  rows: [[1]],
-  rowCount: 1,
-  truncated: false,
+  statements: [
+    {
+      kind: "ok",
+      sql: "",
+      columns: ["n"],
+      rows: [[1]],
+      rowCount: 1,
+      truncated: false,
+      ms: 2,
+    },
+  ],
   ms: 2,
 };
 

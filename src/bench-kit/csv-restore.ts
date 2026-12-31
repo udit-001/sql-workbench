@@ -1,6 +1,7 @@
 import type { CsvWorkerPort } from "./csv-worker";
 import type { ImportedTable } from "./csv-store";
 import type { Engine } from "./engine";
+import { lastResult } from "./run-outcome";
 
 export async function hasImportNameConflict(engine: Engine, name: string): Promise<boolean> {
   const outcome = await engine.run(
@@ -8,7 +9,7 @@ export async function hasImportNameConflict(engine: Engine, name: string): Promi
      AND type IN ('table', 'view', 'index') LIMIT 1`,
   );
   if (outcome.kind === "error") throw new Error(outcome.message);
-  return outcome.rows.length > 0;
+  return (lastResult(outcome)?.rows.length ?? 0) > 0;
 }
 
 export async function restoreCsvImports(

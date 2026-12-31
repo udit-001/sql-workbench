@@ -15,7 +15,8 @@
  *   declares `error`, a matching verbatim message PASSES — the mistake
  *   is the lesson.
  */
-import type { Outcome, QueryOutcome, SqlValue } from "./engine";
+import type { Outcome, ResultSet, SqlValue } from "./engine";
+import { lastResult } from "./run-outcome";
 
 export interface Expectation {
   /** Expected result rows, aligned to the actual column order. */
@@ -145,10 +146,10 @@ export function matchExpectation(outcome: Outcome, expect: Expectation): MatchRe
   if (outcome.kind === "error") {
     return { ok: false, kind: "rows", detail: "the query failed before producing rows" };
   }
-  return matchRows(outcome, expect);
+  return matchRows(lastResult(outcome) ?? { columns: [], rows: [], rowCount: 0, truncated: false }, expect);
 }
 
-function matchRows(outcome: QueryOutcome, expect: Expectation): MatchResult {
+function matchRows(outcome: ResultSet, expect: Expectation): MatchResult {
   if (expect.columns && !columnsEqual(outcome.columns, expect.columns)) {
     return {
       ok: false,

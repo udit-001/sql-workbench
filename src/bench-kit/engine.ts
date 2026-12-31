@@ -14,8 +14,7 @@ import type { Expectation, MatchResult } from "./verify";
 /** A single cell value as SQLite reports it. */
 export type SqlValue = string | number | bigint | Uint8Array | null;
 
-export interface QueryOutcome {
-  kind: "ok";
+export interface ResultSet {
   /** Result column names, empty for non-SELECT statements. */
   columns: string[];
   /** Rows capped at RESULT_ROW_CAP; each row aligns with `columns`. */
@@ -24,19 +23,49 @@ export interface QueryOutcome {
   rowCount: number;
   /** True when rowCount exceeds RESULT_ROW_CAP and rows was cut short. */
   truncated: boolean;
-  /** Wall-clock execution time in milliseconds. */
+}
+
+export interface StatementSuccess extends ResultSet {
+  kind: "ok";
+  /** Statement text as executed, trimmed. */
+  sql: string;
+  /** Statement execution time in milliseconds. */
+  ms: number;
+}
+
+export interface StatementFailure {
+  kind: "error";
+  /** Statement text as executed, trimmed. */
+  sql: string;
+  /** Verbatim engine message. */
+  message: string;
+  /** Statement execution time in milliseconds. */
+  ms: number;
+}
+
+export type StatementOutcome = StatementSuccess | StatementFailure;
+
+export interface RunSuccess {
+  kind: "ok";
+  /** Every executable statement, in script order. */
+  statements: StatementOutcome[];
+  /** Wall-clock script execution time in milliseconds. */
   ms: number;
   match?: MatchResult;
 }
 
-export interface ErrorOutcome {
+export interface RunFailure {
   kind: "error";
-  /** Verbatim engine message, e.g. `no such column: regon`. */
+  /** Statements executed up to and including the failing one. */
+  statements: StatementOutcome[];
+  /** Wall-clock script execution time in milliseconds. */
+  ms: number;
+  /** Verbatim message from the failing statement. */
   message: string;
   match?: MatchResult;
 }
 
-export type Outcome = QueryOutcome | ErrorOutcome;
+export type Outcome = RunSuccess | RunFailure;
 
 export interface RunOptions {
   expect?: Expectation;
@@ -47,10 +76,10 @@ export interface Engine {
   run(sql: string, options?: RunOptions): Promise<Outcome>;
   /** Execute against a throwaway database rebuilt from the original seed
       statements. The learner's working database is never touched; when
-      `expect` is supplied the full result is graded and attached as
-      `outcome.match` before the row cap is applied. */
+      `expect` is supplied the last result-bearing statement's full result
+      is graded and attached as `outcome.match` before the row cap is applied. */
   check(sql: string, options?: RunOptions): Promise<Outcome>;
 }
 
-/** Maximum rows the engine returns in one outcome; rowCount reports the true total. */
+/** Maximum rows the engine returns per statement; rowCount reports the true total. */
 export const RESULT_ROW_CAP = 500;

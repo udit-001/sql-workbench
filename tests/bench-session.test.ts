@@ -173,6 +173,24 @@ async function until(predicate: () => boolean, timeoutMs = 1000): Promise<void> 
   }
 }
 
+function okRunOutcome() {
+  return {
+    kind: "ok" as const,
+    statements: [
+      {
+        kind: "ok" as const,
+        sql: "",
+        columns: ["one"],
+        rows: [[1]],
+        rowCount: 1,
+        truncated: false,
+        ms: 1,
+      },
+    ],
+    ms: 1,
+  };
+}
+
 function setup(opts: MountOptions = {}) {
   const elements = new Map<string, ReturnType<typeof fakeElement>>();
   const element = (id: string) => {
@@ -206,8 +224,8 @@ function setup(opts: MountOptions = {}) {
       this.dead = true;
     }),
     load: vi.fn(async () => {}),
-    run: vi.fn(async () => ({ kind: "ok", columns: ["one"], rows: [[1]], ms: 1 })),
-    check: vi.fn(async () => ({ kind: "ok", columns: ["one"], rows: [[1]], ms: 1 })),
+    run: vi.fn(async () => okRunOutcome()),
+    check: vi.fn(async () => okRunOutcome()),
     dispose: vi.fn(),
   };
   const ctx: MockContext = {

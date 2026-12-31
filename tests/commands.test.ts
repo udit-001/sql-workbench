@@ -50,7 +50,12 @@ describe("handleCommand — run / check go through Check", () => {
     const reply = await handleCommand({ id: "1", op: "run", sql: "SELECT title FROM books" }, ctx(handle));
 
     expect(handle.runGraded).toHaveBeenCalledWith("SELECT title FROM books", { actor: "agent" });
-    expect(reply).toMatchObject({ id: "1", ok: true, op: "run", outcome: { kind: "ok", rowCount: 1 } });
+    expect(reply).toMatchObject({
+      id: "1",
+      ok: true,
+      op: "run",
+      outcome: { kind: "ok", statements: [{ kind: "ok", rowCount: 1 }] },
+    });
     expect(calls).toEqual(["runGraded:SELECT title FROM books"]);
   });
 

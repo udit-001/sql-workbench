@@ -1,4 +1,4 @@
-import type { QueryOutcome } from "../bench-kit/engine";
+import type { ResultSet } from "../bench-kit/engine";
 import { formatCount } from "../bench-kit/format";
 import {
   RESULT_FORMATS,
@@ -7,7 +7,8 @@ import {
 } from "../bench-kit/result-export";
 
 export interface ResultExportOptions {
-  outcome: QueryOutcome;
+  outcome: ResultSet;
+  label?: string;
   setStatus(text: string): void;
 }
 
@@ -22,7 +23,7 @@ export function createResultExportMenu(options: ResultExportOptions): HTMLElemen
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "result-export-toggle";
-  toggle.textContent = "Export";
+  toggle.textContent = options.label ?? "Export";
   toggle.setAttribute("aria-haspopup", "menu");
   toggle.setAttribute("aria-expanded", "false");
 

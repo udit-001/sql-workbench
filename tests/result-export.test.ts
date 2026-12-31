@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { QueryOutcome } from "../src/bench-kit/engine";
+import type { ResultSet } from "../src/bench-kit/engine";
 import {
   RESULT_FORMATS,
   exportResult,
   type ExportFormatId,
 } from "../src/bench-kit/result-export";
 
-function outcome(partial: Partial<QueryOutcome> = {}): QueryOutcome {
+function outcome(partial: Partial<ResultSet> = {}): ResultSet {
   return {
-    kind: "ok",
     columns: ["id", "name"],
     rows: [
       [1, "Ada"],
@@ -16,7 +15,6 @@ function outcome(partial: Partial<QueryOutcome> = {}): QueryOutcome {
     ],
     rowCount: 2,
     truncated: false,
-    ms: 1,
     ...partial,
   };
 }

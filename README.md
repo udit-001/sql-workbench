@@ -104,7 +104,7 @@ The `id` must match the filename stem. The `reset.sql` runs on every load and Re
 ```js
 const bench = document.querySelector("sql-workbench");
 
-await bench.run("SELECT * FROM orders LIMIT 5");  // → Outcome, journaled as a query (never grades)
+await bench.run("SELECT * FROM orders LIMIT 5");  // → Outcome with statements[], journaled as a query (never grades)
 // run() returns undefined only for a blank query. Engine failures reject with
 // the same "engine restarted: <reason>" or "engine failed: <reason>" error
 // that runGraded() uses. A learner Stop rejects with "Query stopped".

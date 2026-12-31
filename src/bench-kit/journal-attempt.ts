@@ -1,5 +1,6 @@
 import { mutatesData } from "./bench";
 import type { Outcome } from "./engine";
+import { lastResult } from "./run-outcome";
 import type { QueryEvent, StepEvent, WorkbenchEvent } from "./journal";
 import type { Problem, StepVerdict } from "./problem";
 
@@ -78,7 +79,7 @@ export function createAttemptRecorder(deps: AttemptRecorderDeps) {
       ...(actor ? { actor } : {}),
     };
     return outcome.kind === "ok"
-      ? { ...base, ok: true, rows: outcome.rowCount, ms: outcome.ms }
+      ? { ...base, ok: true, rows: lastResult(outcome)?.rowCount ?? 0, ms: outcome.ms }
       : { ...base, ok: false, error: outcome.message };
   }
 

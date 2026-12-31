@@ -22,19 +22,27 @@ database is held in memory; each mounted element owns its own engine instance.
 **Run query** (or `run()` from JavaScript) sends the SQL to the working database:
 
 1. A blank query is a no-op and returns `undefined` from `run()`.
-2. The worker executes the SQL with SQLite's `exec` API.
-3. A successful result is rendered as a table and journaled as a `query` event with
-   `mode: "run"`.
-4. An SQL error preserves SQLite's message verbatim and renders the explanation layer on top. It
-   is journaled as a failed `query` event.
-5. Statements that do not return rows report "Statement executed — no rows to show."
+2. The worker splits the SQL into statements with SQLite's `sqlite3_complete` and
+   executes each in order, so semicolons inside strings, comments, and trigger bodies
+   stay part of their statement.
+3. A run with more than one statement renders a compact query tab per executed statement in
+   script order (`Query 1`, `Query 2`, ...). Each tab shows muted row-count metadata, or a red
+   `Failed` label for a failing statement; the active query's SQL appears in a compact header
+   above its result table along with execution time and row count. Result-bearing statements
+   show their table, no-row statements show "Statement executed — no rows to show.", and a
+   failing statement shows its error. A single-statement run renders its table directly with
+   no tabs. Each result-bearing statement's active tab is what the Export control in the
+   Results bar copies or downloads.
+4. A successful run is journaled as a `query` event with `mode: "run"`.
+5. An SQL error preserves SQLite's message verbatim and renders the explanation layer on top. It
+   is journaled as a failed `query` event; statements that ran before the failure stay available
+   in their tabs.
 
 ### Row cap
 
-The results table and the outcome's `rows` array hold at most **500 rows**. `rowCount` always
-reports the full number of rows produced, and `truncated` is `true` when the result was cut
-short. Result export includes the truncated note when applicable. A statement is still executed
-in full against the database.
+Each statement result holds at most **500 rows**. `rowCount` always reports the full number of
+rows produced, and `truncated` is `true` when the result was cut short. Result export includes the
+truncated note when applicable. A statement is still executed in full against the database.
 
 ### Data changes and Reset
 
@@ -59,8 +67,10 @@ in the working database and are not part of the seed script, so a Check query ca
 CSV tables.
 
 When a problem is loaded, Check grades the full result before the 500-row display cap is applied.
-The query outcome is still displayed verbatim, and the verdict is separate. If the learner's
-working copy has diverged, the verdict includes a note that the check used the original data.
+For a multi-statement script, the last statement with result columns is the one compared
+against the test. The query outcome is still displayed verbatim, and the verdict is separate.
+If the learner's working copy has diverged, the verdict includes a note that the check used
+the original data.
 
 Check journals a `query` event with `mode: "check"` and, when a problem is loaded, a `step` event
 linked by `queryId`.
@@ -86,8 +96,8 @@ database is not stranded inside the transaction.
 
 ## Notes and limitations
 
-- There is no SQL parser or query planner of the component's own; SQLite decides syntax and
-  semantics.
+- There is no SQL parser or query planner of the component's own; SQLite decides statement
+  boundaries, syntax, and semantics.
 - Check always uses the original seed, so graded exercises should produce a result from
   read-only queries. For mutation practice, use Run against the working database and inspect the
   result or journal; Check never grades the learner's mutated copy.

@@ -35,7 +35,7 @@ describe("Bench orchestrator", () => {
 
     const outcome = await bench.submit("SELECT id FROM customers");
 
-    expect(outcome).toMatchObject({ kind: "ok", rowCount: 1 });
+    expect(outcome).toMatchObject({ kind: "ok", statements: [{ kind: "ok", rowCount: 1 }] });
     expect(engine.calls).toEqual(["SELECT id FROM customers"]);
     expect(events).toEqual(["running", "outcome", "verdict", "idle"]);
   });

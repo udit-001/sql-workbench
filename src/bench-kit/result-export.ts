@@ -1,4 +1,4 @@
-import type { QueryOutcome, SqlValue } from "./engine";
+import type { ResultSet, SqlValue } from "./engine";
 import { formatCount } from "./format";
 
 /**
@@ -18,7 +18,7 @@ interface FormatSpec {
   label: string;
   extension: string;
   mime: string;
-  encode(outcome: QueryOutcome): string;
+  encode(outcome: ResultSet): string;
 }
 
 export interface ResultExport {
@@ -44,7 +44,7 @@ function csvField(text: string): string {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function toCsv(outcome: QueryOutcome): string {
+function toCsv(outcome: ResultSet): string {
   const lines = [outcome.columns.map(csvField).join(",")];
   for (const row of outcome.rows) {
     lines.push(
@@ -58,7 +58,7 @@ function tsvField(text: string): string {
   return text.replace(/[\t\r\n]/g, " ");
 }
 
-function toTsv(outcome: QueryOutcome): string {
+function toTsv(outcome: ResultSet): string {
   const lines = [outcome.columns.map(tsvField).join("\t")];
   for (const row of outcome.rows) {
     lines.push(
@@ -72,7 +72,7 @@ function markdownCell(text: string): string {
   return text.replace(/\|/g, "\\|").replace(/\r\n|\r|\n/g, "<br>");
 }
 
-function toMarkdown(outcome: QueryOutcome): string {
+function toMarkdown(outcome: ResultSet): string {
   const lines = [
     `| ${outcome.columns.map(markdownCell).join(" | ")} |`,
     `| ${outcome.columns.map(() => "---").join(" | ")} |`,
@@ -90,7 +90,7 @@ function toMarkdown(outcome: QueryOutcome): string {
   return `${lines.join("\n")}\n`;
 }
 
-function toJson(outcome: QueryOutcome): string {
+function toJson(outcome: ResultSet): string {
   const body = {
     columns: outcome.columns,
     rowCount: outcome.rowCount,
@@ -116,13 +116,13 @@ export const RESULT_FORMATS: readonly ExportFormat[] = (
   mime: FORMATS[id].mime,
 }));
 
-function exportFilename(outcome: QueryOutcome, extension: string): string {
+function exportFilename(outcome: ResultSet, extension: string): string {
   return outcome.truncated
     ? `result-first-${outcome.rows.length}-of-${outcome.rowCount}.${extension}`
     : `result.${extension}`;
 }
 
-export function exportResult(outcome: QueryOutcome, format: ExportFormatId): ResultExport {
+export function exportResult(outcome: ResultSet, format: ExportFormatId): ResultExport {
   const entry = FORMATS[format];
   return {
     text: entry.encode(outcome),
