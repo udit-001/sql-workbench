@@ -201,6 +201,25 @@ describe("SQL editor surface", () => {
     expect(surface.modified).toBe(false);
   });
 
+  it("replaces the text as an edit without touching the baseline or scroll", () => {
+    const { editor, highlightLayer, surface } = setup("SELECT 1");
+    surface.setValue("SELECT 1");
+    editor.scrollTop = 30;
+    editor.scrollLeft = 5;
+    const origins: string[] = [];
+    surface.onChange((origin) => origins.push(origin));
+
+    surface.replaceText("SELECT\n  1");
+
+    expect(surface.value).toBe("SELECT\n  1");
+    expect(surface.baseline).toBe("SELECT 1");
+    expect(surface.modified).toBe(true);
+    expect(origins).toEqual(["edit"]);
+    expect(editor.scrollTop).toBe(30);
+    expect(editor.scrollLeft).toBe(5);
+    expect(highlightLayer.scrollTop).toBe(30);
+  });
+
   it("marks the editor modified after inserting an identifier", () => {
     const { editor, surface } = setup("SELECTFROM");
     editor.root.activeElement = editor;

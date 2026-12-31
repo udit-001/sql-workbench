@@ -17,7 +17,7 @@
 <sql-workbench namespace="my-app" style="display:block;height:560px"></sql-workbench>
 ```
 
-One script, one element. ~1.5 MB (614 KB gzipped), zero side requests — the SQLite engine is inside it. Or download `sql-workbench.js` from the [releases](https://github.com/udit-001/sql-workbench/releases) and serve it yourself.
+One script, one element. ~1.6 MB (650 KB gzipped), zero side requests — the SQLite engine is inside it. Or download `sql-workbench.js` from the [releases](https://github.com/udit-001/sql-workbench/releases) and serve it yourself.
 
 ## What you get
 
@@ -25,6 +25,7 @@ One script, one element. ~1.5 MB (614 KB gzipped), zero side requests — the SQ
 - **Learn from mistakes** — errors explained in plain language; mistyped columns get suggestions.
 - **Verify attempts** — pose problems with a `test`; Run explores without grading, and **Check answer** grades the attempt against the original data.
 - **See the schema** — sidebar lists tables and columns, preview the first 100 rows; diagram draws foreign-key relationships.
+- **Tidy SQL** — one click reformats the editor with keywords uppercased and clauses on their own lines; never runs the query or writes History, and offers **Undo tidy** until you edit again.
 - **Import CSVs** — drag a file, query it like any table. Persisted for the current dataset across reloads; switching datasets discards imported tables after confirmation.
 - **Keep a journal** — every run saved to history; export as Markdown when done.
 - **Drop into any page** — single-file web component, follows the host theme.

@@ -30,6 +30,11 @@ describe("BENCH_TEMPLATE contracts", () => {
     expect(BENCH_TEMPLATE).toContain('id="confirm-ok"');
   });
 
+  it("provides a Tidy SQL button with a live status note", () => {
+    expect(BENCH_TEMPLATE).toContain('id="tidy-btn"');
+    expect(BENCH_TEMPLATE).toContain('id="tidy-note"');
+  });
+
   it("marks the table preview as a labelled dialog with its wiring ids", () => {
     const previewAt = BENCH_TEMPLATE.indexOf('id="preview-overlay"');
     expect(previewAt).toBeGreaterThan(BENCH_TEMPLATE.indexOf('id="confirm-overlay"'));

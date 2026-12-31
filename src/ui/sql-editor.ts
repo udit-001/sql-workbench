@@ -8,6 +8,8 @@ export interface SqlEditor {
   readonly baseline: string;
   readonly modified: boolean;
   setValue(value: string, options?: { clearCaret?: boolean }): void;
+  /** Replace the text as a user edit, keeping the current baseline. */
+  replaceText(value: string): void;
   restoreDraft(value: string): void;
   refreshHighlight(): void;
   insertIdentifier(identifier: string): void;
@@ -118,6 +120,16 @@ export function createSqlEditor(
       if (options?.clearCaret) caret = null;
       refreshHighlight();
       emitChange("programmatic");
+    },
+    replaceText(value) {
+      const scrollTop = editor.scrollTop;
+      const scrollLeft = editor.scrollLeft;
+      editor.value = value;
+      syncModified();
+      editor.scrollTop = scrollTop;
+      editor.scrollLeft = scrollLeft;
+      refreshHighlight();
+      emitChange("edit");
     },
     restoreDraft(value) {
       editor.value = value;

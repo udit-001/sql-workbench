@@ -956,6 +956,14 @@ table.grid {
   opacity: 0.5;
   cursor: default;
 }
+.tidy-note {
+  font-size: 0.72rem;
+  color: var(--wb-muted);
+  min-width: 0;
+}
+.tidy-note:empty {
+  display: none;
+}
 .statusbar {
   flex: none;
   padding: 5px 14px;
@@ -1377,7 +1385,9 @@ table.preview-table {
 .bench[data-mode="card"] .tabs,
 .bench[data-mode="card"] .statusbar,
 .bench[data-mode="card"] .kbd-hint,
-.bench[data-mode="card"] .empty-state {
+.bench[data-mode="card"] .empty-state,
+.bench[data-mode="card"] #tidy-btn,
+.bench[data-mode="card"] #tidy-note {
   display: none !important;
 }
 .bench[data-mode="card"] .ed-tools {
@@ -1424,6 +1434,14 @@ table.preview-table {
   .ed-tools,
   .editor-wrap {
     display: none;
+  }
+  /* Feedback gets its own row instead of squeezing into a narrow column. */
+  .ed-tools {
+    flex-wrap: wrap;
+  }
+  .tidy-note {
+    order: 5;
+    flex-basis: 100%;
   }
   .seg {
     display: flex;

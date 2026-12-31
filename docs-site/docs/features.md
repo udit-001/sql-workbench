@@ -60,6 +60,14 @@ tables. Clicking a column inserts its name into the editor; **Preview** opens th
 and foreign-key relationships in a layered layout. On mobile, the bench provides section tabs for
 Schema, Query, Results, Diagram, and History.
 
+## Tidy SQL
+
+**Tidy SQL** reformats the editor text with SQLite syntax: keywords are uppercased and major
+clauses move onto their own lines. It never runs the query, changes results, or writes to
+History. After a rewrite the button becomes **Undo tidy** until the learner edits the text again;
+already tidy input is left alone, and invalid syntax leaves the text untouched with a note naming
+the line and column. Tidy SQL is available in full mode only.
+
 ## A practice journal
 
 Every run, check, reset, import, and imported-table removal can be recorded as a journal event.

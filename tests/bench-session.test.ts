@@ -33,6 +33,7 @@ interface MockContext {
     baseline: string;
     modified: boolean;
     setValue: MockFn;
+    replaceText: MockFn;
     restoreDraft: MockFn;
     refreshHighlight: MockFn;
     insertIdentifier: MockFn;
@@ -246,6 +247,7 @@ function setup(opts: MountOptions = {}) {
       baseline: "",
       modified: false,
       setValue: vi.fn(),
+      replaceText: vi.fn(),
       restoreDraft: vi.fn(),
       refreshHighlight: vi.fn(),
       insertIdentifier: vi.fn(),

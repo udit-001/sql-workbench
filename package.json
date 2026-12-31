@@ -17,7 +17,8 @@
     "build:page": "SQL_WORKBENCH_TARGET=standalone vite build"
   },
   "dependencies": {
-    "@sqlite.org/sqlite-wasm": "^3.53.4-build1"
+    "@sqlite.org/sqlite-wasm": "^3.53.4-build1",
+    "sql-formatter": "^15.10.1"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

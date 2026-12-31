@@ -25,6 +25,7 @@ import { createQueryControls } from "../ui/query-controls";
 import { createSchemaView } from "../ui/schema-view";
 import { createSqlEditor } from "../ui/sql-editor";
 import { createTablePreviewModal } from "../ui/table-preview-modal";
+import { createTidyControl } from "../ui/tidy-control";
 import type { MountOptions, WorkbenchHandle } from "./contracts";
 import { createDatasetController } from "./dataset-controller";
 import { createDraftController } from "./draft-controller";
@@ -61,6 +62,11 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     $("highlight-layer"),
     $("highlight-code"),
   );
+  const tidyControl = createTidyControl({
+    button: $<HTMLButtonElement>("tidy-btn"),
+    note: $("tidy-note"),
+    editor,
+  });
   const ui = new DomUi(
     runButton,
     $("results"),
@@ -333,6 +339,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
       theme.dispose();
       drafts.dispose();
       disposeEditorChange();
+      tidyControl.dispose();
       queryControls.dispose();
       datasetControls.dispose();
       views.dispose();

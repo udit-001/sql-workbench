@@ -44,6 +44,8 @@ export const BENCH_TEMPLATE = `
       <button class="run" part="run-button" id="run-btn">▸ Run query</button>
       <button class="check" part="check-button" id="check-btn" hidden title="Check your answer against the original data">Check answer</button>
       <button class="ghost stop" id="stop-btn" hidden title="Stop the query (resets your data changes)">Stop</button>
+      <button class="ghost tidy" type="button" id="tidy-btn" title="Put each part of the query on its own line and uppercase keywords. Does not run the query.">Tidy SQL</button>
+      <span class="tidy-note" id="tidy-note" role="status" aria-live="polite"></span>
       <button class="ghost" part="reset-button" id="reset-btn" title="Reset to an empty database — saved CSV imports stay">Reset data</button>
       <span class="spacer"></span>
       <span class="kbd-hint"><kbd id="modkey">Ctrl</kbd>+<kbd>Enter</kbd> to run<span id="check-hint" hidden> · <kbd id="modkey-check">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> to check</span></span>
