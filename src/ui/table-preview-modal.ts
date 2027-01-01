@@ -27,15 +27,28 @@ export function createTablePreviewModal(
   const { overlay, title, meta, body, closeButton } = elements;
   let opener: HTMLElement | null = null;
   let request = 0;
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
   function root(): Document | ShadowRoot {
     return overlay.getRootNode() as Document | ShadowRoot;
   }
 
+  function cancelHide(): void {
+    if (hideTimer === undefined) return;
+    clearTimeout(hideTimer);
+    hideTimer = undefined;
+  }
+
   function close(): void {
     if (!overlay.classList.contains("on")) return;
     request++;
+    cancelHide();
     overlay.classList.remove("on");
+    overlay.classList.add("closing");
+    hideTimer = setTimeout(() => {
+      hideTimer = undefined;
+      overlay.classList.remove("closing");
+    }, 200);
     const returnTo = opener;
     opener = null;
     returnTo?.focus();
@@ -94,6 +107,8 @@ export function createTablePreviewModal(
     title.textContent = table.name;
     meta.textContent = "Loading rows…";
     body.replaceChildren();
+    cancelHide();
+    overlay.classList.remove("closing");
     overlay.classList.add("on");
     closeButton.focus();
 
@@ -122,6 +137,8 @@ export function createTablePreviewModal(
     close,
     isOpen: () => overlay.classList.contains("on"),
     dispose() {
+      cancelHide();
+      overlay.classList.remove("closing");
       document.removeEventListener("keydown", onKeyDown, true);
       overlay.removeEventListener("click", onOverlayClick);
       closeButton.removeEventListener("click", onClose);

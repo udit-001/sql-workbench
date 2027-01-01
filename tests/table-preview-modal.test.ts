@@ -139,6 +139,32 @@ describe("table preview modal", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it("marks the overlay closing before hiding it, and cancels the hide when reopened", async () => {
+    vi.useFakeTimers();
+    try {
+      const { elements, modal } = setup(() => okOutcome({ columns: ["id"], rows: [[1]] }));
+      await modal.open(table());
+
+      elements.closeButton.click();
+      expect(modal.isOpen()).toBe(false);
+      expect(elements.overlay.classList.contains("closing")).toBe(true);
+      vi.advanceTimersByTime(199);
+      expect(elements.overlay.classList.contains("closing")).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(elements.overlay.classList.contains("closing")).toBe(false);
+
+      await modal.open(table());
+      elements.closeButton.click();
+      void modal.open(table());
+      expect(modal.isOpen()).toBe(true);
+      expect(elements.overlay.classList.contains("closing")).toBe(false);
+      vi.advanceTimersByTime(200);
+      expect(elements.overlay.classList.contains("closing")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("closes when the backdrop is clicked", async () => {
     const { elements, modal } = setup(() => okOutcome({ columns: ["id"], rows: [[1]] }));
     await modal.open(table());
