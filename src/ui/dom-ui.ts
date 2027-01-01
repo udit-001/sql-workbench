@@ -13,6 +13,14 @@ export interface UiFeedback {
   clearResults(): void;
 }
 
+const STOP_TITLE = "Stop the query (resets your data changes)";
+const CHECK_TITLE = "Check your answer against the original data";
+
+function toggleStopping(button: HTMLButtonElement, stopping: boolean): void {
+  if (stopping) button.setAttribute("data-stopping", "");
+  else button.removeAttribute("data-stopping");
+}
+
 /**
  * BenchUi implementation rendering outcomes into the results pane and run
  * stats into the bottom statusbar. Values reach the DOM via textContent
@@ -22,7 +30,6 @@ export interface UiFeedback {
 export class DomUi implements BenchUi, UiFeedback {
   private readonly runButton: HTMLButtonElement;
   private readonly checkButton: HTMLButtonElement | null;
-  private readonly stopButton: HTMLButtonElement | null;
   private readonly results: HTMLElement;
   private readonly statusbar: HTMLElement;
   /** Problem verdict surface (LEARN-236); null when the host renders
@@ -47,7 +54,6 @@ export class DomUi implements BenchUi, UiFeedback {
     /** Live schema snapshot for did-you-mean suggestions on SQL errors. */
     private readonly errorContext?: () => ErrorContext,
     checkButton?: HTMLButtonElement,
-    stopButton?: HTMLButtonElement,
     private readonly onResultsChange?: (present: boolean) => void,
     /** Slot in the Results/Diagram/History bar where the export menu mounts. */
     private readonly exportSlot?: HTMLElement | null,
@@ -58,7 +64,10 @@ export class DomUi implements BenchUi, UiFeedback {
     this.statusbar = statusbar;
     this.verdict = verdict ?? null;
     this.checkButton = checkButton ?? null;
-    this.stopButton = stopButton ?? null;
+  }
+
+  activeAction(): BenchAction | null {
+    return this.running ? this.runningAction : null;
   }
 
   private markResults(present: boolean): void {
@@ -68,17 +77,18 @@ export class DomUi implements BenchUi, UiFeedback {
   }
 
   private syncRunButton(): void {
-    const disabled = this.running || this.blocked || this.failed || !this.canRun();
-    this.runButton.disabled = disabled;
-    this.runButton.textContent =
-      this.running && this.runningAction === "run" ? "Running…" : "▸ Run query";
+    const idleDisabled = this.blocked || this.failed || !this.canRun();
+    const runningRun = this.running && this.runningAction === "run";
+    const runningCheck = this.running && this.runningAction === "check";
+    this.runButton.disabled = !runningRun && (idleDisabled || runningCheck);
+    this.runButton.textContent = runningRun ? "■ Stop" : "▸ Run query";
+    this.runButton.title = runningRun ? STOP_TITLE : "";
+    toggleStopping(this.runButton, runningRun);
     if (this.checkButton) {
-      this.checkButton.disabled = disabled;
-      this.checkButton.textContent =
-        this.running && this.runningAction === "check" ? "Checking…" : "Check answer";
-    }
-    if (this.stopButton) {
-      this.stopButton.hidden = !this.running;
+      this.checkButton.disabled = !runningCheck && (idleDisabled || runningRun);
+      this.checkButton.textContent = runningCheck ? "■ Stop" : "Check answer";
+      this.checkButton.title = runningCheck ? STOP_TITLE : CHECK_TITLE;
+      toggleStopping(this.checkButton, runningCheck);
     }
   }
 

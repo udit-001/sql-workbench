@@ -220,6 +220,20 @@ describe("SQL editor surface", () => {
     expect(highlightLayer.scrollTop).toBe(30);
   });
 
+  it("clears the text for a new query without replacing the baseline", () => {
+    const { surface } = setup();
+    surface.setValue("SELECT 1");
+    const origins: string[] = [];
+    surface.onChange((origin) => origins.push(origin));
+
+    surface.clear();
+
+    expect(surface.value).toBe("");
+    expect(surface.baseline).toBe("SELECT 1");
+    expect(surface.modified).toBe(false);
+    expect(origins).toEqual(["programmatic"]);
+  });
+
   it("marks the editor modified after inserting an identifier", () => {
     const { editor, surface } = setup("SELECTFROM");
     editor.root.activeElement = editor;

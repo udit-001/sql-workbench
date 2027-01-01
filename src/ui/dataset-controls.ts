@@ -3,6 +3,7 @@ export const FRESH_DATA_MESSAGE = "Data is already fresh — nothing to restore"
 export interface DatasetControlsOptions {
   datasetChip: HTMLElement;
   resetButton: HTMLButtonElement;
+  cardResetButton?: HTMLButtonElement;
   emptyLoadButton: HTMLButtonElement;
   onReset(): void;
   onEmptyLoad(): void;
@@ -17,18 +18,21 @@ export interface DatasetControls {
 }
 
 export function createDatasetControls(options: DatasetControlsOptions): DatasetControls {
-  const { datasetChip, resetButton, emptyLoadButton } = options;
+  const { datasetChip, resetButton, cardResetButton, emptyLoadButton } = options;
+  const resetButtons = cardResetButton ? [resetButton, cardResetButton] : [resetButton];
   const EMPTY_DESCRIPTION = "Reset to an empty database — saved CSV imports stay";
   let busy = false;
   let available = false;
   let description = EMPTY_DESCRIPTION;
 
   function syncResetButton(): void {
-    resetButton.disabled = busy || !available;
-    resetButton.title = available ? description : FRESH_DATA_MESSAGE;
+    for (const button of resetButtons) {
+      button.disabled = busy || !available;
+      button.title = available ? description : FRESH_DATA_MESSAGE;
+    }
   }
 
-  resetButton.addEventListener("click", options.onReset);
+  for (const button of resetButtons) button.addEventListener("click", options.onReset);
   emptyLoadButton.addEventListener("click", options.onEmptyLoad);
   syncResetButton();
 
@@ -54,7 +58,7 @@ export function createDatasetControls(options: DatasetControlsOptions): DatasetC
       syncResetButton();
     },
     dispose() {
-      resetButton.removeEventListener("click", options.onReset);
+      for (const button of resetButtons) button.removeEventListener("click", options.onReset);
       emptyLoadButton.removeEventListener("click", options.onEmptyLoad);
     },
   };

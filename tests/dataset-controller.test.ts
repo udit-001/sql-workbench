@@ -45,6 +45,7 @@ function setup() {
     baseline: "",
     modified: false,
     setValue: vi.fn(),
+    clear: vi.fn(),
     replaceText: vi.fn(),
     restoreDraft: vi.fn(),
     refreshHighlight: vi.fn(),

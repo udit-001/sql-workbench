@@ -46,6 +46,7 @@ local storage use belongs to the host page or the docs site, not the component.
 | Reload same dataset | Restored | Restored if baseline matches | Restored | Rebuilt from seed |
 | Run query | Appended | Updated | Unchanged | Changed by SQL |
 | Tidy SQL | No event | Updated | Unchanged | Unchanged |
+| New query | No event | Cleared | Unchanged | Unchanged |
 | Reset data (dirty) | `dataset-reset` appended | Unchanged | Restored after re-seed | Rebuilt from seed |
 | Reset data (clean) | No event | Unchanged | Unchanged | Untouched |
 | Switch dataset | Kept; `dataset-reset` appended | Reset to new starter, old draft cleared | Discarded after confirm | Rebuilt from new seed |

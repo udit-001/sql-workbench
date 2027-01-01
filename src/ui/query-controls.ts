@@ -5,7 +5,7 @@ export interface QueryControlsOptions {
   editor: SqlEditor;
   runButton: HTMLButtonElement;
   checkButton: HTMLButtonElement;
-  stopButton: HTMLButtonElement;
+  activeAction(): "run" | "check" | null;
   isModalOpen(): boolean;
   hasProblem(): boolean;
   run(sql: string): void;
@@ -18,18 +18,26 @@ export interface QueryControls {
 }
 
 export function createQueryControls(options: QueryControlsOptions): QueryControls {
-  const { host, editor, runButton, checkButton, stopButton } = options;
+  const { host, editor, runButton, checkButton } = options;
 
   function onRunClick(): void {
+    if (options.activeAction() === "run") {
+      options.stop();
+      return;
+    }
     if (runButton.disabled) return;
     options.run(editor.value);
   }
   function onCheckClick(): void {
+    if (options.activeAction() === "check") {
+      options.stop();
+      return;
+    }
     if (!checkButton.disabled) options.check(editor.value);
   }
   function onKeydown(event: KeyboardEvent): void {
     if (!((event.ctrlKey || event.metaKey) && event.key === "Enter")) return;
-    if (options.isModalOpen()) return;
+    if (options.isModalOpen() || options.activeAction() !== null) return;
     if (event.shiftKey) {
       if (!options.hasProblem() || checkButton.disabled) return;
       event.preventDefault();
@@ -43,14 +51,12 @@ export function createQueryControls(options: QueryControlsOptions): QueryControl
 
   runButton.addEventListener("click", onRunClick);
   checkButton.addEventListener("click", onCheckClick);
-  stopButton.addEventListener("click", options.stop);
   host.addEventListener("keydown", onKeydown);
 
   return {
     dispose() {
       runButton.removeEventListener("click", onRunClick);
       checkButton.removeEventListener("click", onCheckClick);
-      stopButton.removeEventListener("click", options.stop);
       host.removeEventListener("keydown", onKeydown);
     },
   };

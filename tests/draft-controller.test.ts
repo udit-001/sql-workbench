@@ -188,6 +188,25 @@ describe("draft controller", () => {
     expect(await reloaded.controller.present("SELECT * FROM other;")).toBe(false);
   });
 
+  it("clears the saved draft when the editor starts a new query, then keeps the starter baseline", async () => {
+    const kv = memoryKv();
+    const session = openSession(kv);
+    await session.controller.present("SELECT 1");
+    type(session, "SELECT 2");
+    await settle();
+
+    session.editor.clear();
+    await settle();
+    const reloaded = openSession(kv);
+    expect(await reloaded.controller.present("SELECT 1")).toBe(false);
+
+    type(session, "SELECT 3");
+    await settle();
+    const third = openSession(kv);
+    expect(await third.controller.present("SELECT 1")).toBe(true);
+    expect(third.editor.value).toBe("SELECT 3");
+  });
+
   it("saves edits made on top of a restored draft", async () => {
     const kv = memoryKv();
     const first = openSession(kv);

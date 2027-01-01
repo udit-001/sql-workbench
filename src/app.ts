@@ -19,6 +19,7 @@ export const BENCH_TEMPLATE = `
 <header class="top">
   <span class="name">sql-workbench</span>
   <span class="chip" id="dataset-chip" hidden></span>
+  <button class="ghost" part="reset-button" id="reset-btn" title="Reset to an empty database — saved CSV imports stay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.745L3 8"/><path d="M3 3v5h5"/></svg>Reset data</button>
   <span class="spacer"></span>
   <button class="ghost" id="import-btn" style="font-size:.75rem" title="Load your own CSV file and query it like any table">↑ Import CSV</button>
   <button class="iconbtn" id="theme-toggle" aria-label="Toggle light or dark theme" title="Theme">
@@ -43,10 +44,10 @@ export const BENCH_TEMPLATE = `
     <div class="ed-tools">
       <button class="run" part="run-button" id="run-btn">▸ Run query</button>
       <button class="check" part="check-button" id="check-btn" hidden title="Check your answer against the original data">Check answer</button>
-      <button class="ghost stop" id="stop-btn" hidden title="Stop the query (resets your data changes)">Stop</button>
-      <button class="ghost tidy" type="button" id="tidy-btn" title="Put each part of the query on its own line and uppercase keywords. Does not run the query.">Tidy SQL</button>
+      <button class="ghost tidy" type="button" id="tidy-btn" title="Put each part of the query on its own line and uppercase keywords. Does not run the query."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg><span id="tidy-label">Tidy SQL</span></button>
+      <button class="ghost" type="button" id="new-query-btn" title="Clear the query and results — keeps your data and history."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg>New query</button>
       <span class="tidy-note" id="tidy-note" role="status" aria-live="polite"></span>
-      <button class="ghost" part="reset-button" id="reset-btn" title="Reset to an empty database — saved CSV imports stay">Reset data</button>
+      <button class="ghost" part="reset-button" type="button" id="card-reset-btn" title="Reset to an empty database — saved CSV imports stay">Reset data</button>
       <span class="spacer"></span>
       <span class="kbd-hint"><kbd id="modkey">Ctrl</kbd>+<kbd>Enter</kbd> to run<span id="check-hint" hidden> · <kbd id="modkey-check">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> to check</span></span>
     </div>

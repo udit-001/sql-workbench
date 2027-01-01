@@ -8,6 +8,8 @@ export interface SqlEditor {
   readonly baseline: string;
   readonly modified: boolean;
   setValue(value: string, options?: { clearCaret?: boolean }): void;
+  /** Empty the editor for a new query, keeping the current baseline. */
+  clear(): void;
   /** Replace the text as a user edit, keeping the current baseline. */
   replaceText(value: string): void;
   restoreDraft(value: string): void;
@@ -111,7 +113,7 @@ export function createSqlEditor(
       return baseline;
     },
     get modified() {
-      return isModified;
+      return isModified && editor.value.trim().length > 0;
     },
     setValue(value, options) {
       editor.value = value;
@@ -119,6 +121,12 @@ export function createSqlEditor(
       isModified = false;
       if (options?.clearCaret) caret = null;
       refreshHighlight();
+      emitChange("programmatic");
+    },
+    clear() {
+      editor.value = "";
+      refreshHighlight();
+      syncModified();
       emitChange("programmatic");
     },
     replaceText(value) {

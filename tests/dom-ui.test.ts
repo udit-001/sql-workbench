@@ -90,7 +90,6 @@ function setupUi(onResultsChange?: (present: boolean) => void, canRun: () => boo
   const results = new FakeElement() as unknown as HTMLElement;
   const statusbar = new FakeElement() as unknown as HTMLElement;
   const verdict = new FakeElement() as unknown as HTMLElement;
-  const stopButton = new FakeElement() as unknown as HTMLButtonElement;
   const exportSlot = new FakeElement() as unknown as HTMLElement;
   const ui = new DomUi(
     runButton,
@@ -99,12 +98,11 @@ function setupUi(onResultsChange?: (present: boolean) => void, canRun: () => boo
     verdict,
     () => ({ tables: [], columns: [] }),
     checkButton,
-    stopButton,
     onResultsChange,
     exportSlot,
     canRun,
   );
-  return { ui, runButton, checkButton, stopButton, results, statusbar, verdict, exportSlot };
+  return { ui, runButton, checkButton, results, statusbar, verdict, exportSlot };
 }
 
 function findByClass(root: FakeElement, className: string): FakeElement | null {
@@ -177,17 +175,19 @@ describe("DomUi Check answer", () => {
     expect((verdict as unknown as FakeElement).children).toEqual([]);
   });
 
-  it("disables both Run and Check while a Check is in flight", () => {
+  it("turns the active button into Stop while a Check is in flight", () => {
     const { ui, runButton, checkButton, statusbar } = setupUi();
     ui.setRunning(true, "check");
 
     expect((runButton as unknown as FakeElement).disabled).toBe(true);
-    expect((checkButton as unknown as FakeElement).disabled).toBe(true);
-    expect((checkButton as unknown as FakeElement).textContent).toBe("Checking…");
+    expect((checkButton as unknown as FakeElement).disabled).toBe(false);
+    expect((checkButton as unknown as FakeElement).textContent).toBe("■ Stop");
+    expect((checkButton as unknown as FakeElement).getAttribute("data-stopping")).toBe("");
     expect((statusbar as unknown as FakeElement).textContent).toBe("Checking…");
 
     ui.setRunning(false);
     expect((checkButton as unknown as FakeElement).textContent).toBe("Check answer");
+    expect((checkButton as unknown as FakeElement).getAttribute("data-stopping")).toBeNull();
     expect((checkButton as unknown as FakeElement).disabled).toBe(false);
   });
 
@@ -214,16 +214,23 @@ describe("DomUi Check answer", () => {
     ui.setRunning(true, "run");
     hasSql = false;
     ui.syncAvailability();
-    expect((runButton as unknown as FakeElement).disabled).toBe(true);
+    expect((runButton as unknown as FakeElement).disabled).toBe(false);
+    expect((runButton as unknown as FakeElement).textContent).toBe("■ Stop");
   });
 
-  it("shows Stop only while a query is running", () => {
-    const { ui, stopButton } = setupUi();
+  it("turns the Run button into Stop while running and restores it after", () => {
+    const { ui, runButton, checkButton } = setupUi();
     ui.setRunning(true, "run");
-    expect((stopButton as unknown as FakeElement).hidden).toBe(false);
+
+    expect((runButton as unknown as FakeElement).textContent).toBe("■ Stop");
+    expect((runButton as unknown as FakeElement).disabled).toBe(false);
+    expect((runButton as unknown as FakeElement).getAttribute("data-stopping")).toBe("");
+    expect((checkButton as unknown as FakeElement).disabled).toBe(true);
 
     ui.setRunning(false);
-    expect((stopButton as unknown as FakeElement).hidden).toBe(true);
+    expect((runButton as unknown as FakeElement).textContent).toBe("▸ Run query");
+    expect((runButton as unknown as FakeElement).getAttribute("data-stopping")).toBeNull();
+    expect((runButton as unknown as FakeElement).disabled).toBe(false);
   });
 
   it("labels and fades a stale verdict left over from the last Check", () => {

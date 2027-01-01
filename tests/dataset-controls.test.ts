@@ -6,17 +6,19 @@ function setup() {
   const doc = new FakeDocument();
   const datasetChip = doc.createElement();
   const resetButton = doc.createElement();
+  const cardResetButton = doc.createElement();
   const emptyLoadButton = doc.createElement();
   const onReset = vi.fn();
   const onEmptyLoad = vi.fn();
   const controls = createDatasetControls({
     datasetChip: datasetChip as unknown as HTMLElement,
     resetButton: resetButton as unknown as HTMLButtonElement,
+    cardResetButton: cardResetButton as unknown as HTMLButtonElement,
     emptyLoadButton: emptyLoadButton as unknown as HTMLButtonElement,
     onReset,
     onEmptyLoad,
   });
-  return { controls, datasetChip, resetButton, emptyLoadButton, onReset, onEmptyLoad };
+  return { controls, datasetChip, resetButton, cardResetButton, emptyLoadButton, onReset, onEmptyLoad };
 }
 
 describe("dataset controls adapter", () => {
@@ -77,14 +79,16 @@ describe("dataset controls adapter", () => {
     ctx.controls.setResetAvailable(true);
 
     ctx.resetButton.click();
+    ctx.cardResetButton.click();
     ctx.emptyLoadButton.click();
-    expect(ctx.onReset).toHaveBeenCalledOnce();
+    expect(ctx.onReset).toHaveBeenCalledTimes(2);
     expect(ctx.onEmptyLoad).toHaveBeenCalledOnce();
 
     ctx.controls.dispose();
     ctx.resetButton.click();
+    ctx.cardResetButton.click();
     ctx.emptyLoadButton.click();
-    expect(ctx.onReset).toHaveBeenCalledOnce();
+    expect(ctx.onReset).toHaveBeenCalledTimes(2);
     expect(ctx.onEmptyLoad).toHaveBeenCalledOnce();
   });
 });

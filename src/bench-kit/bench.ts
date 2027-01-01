@@ -217,6 +217,12 @@ export class Bench {
     return this.problem;
   }
 
+  /** Drop the last Check's verdict so later Runs do not revive it as stale. */
+  clearVerdict(): void {
+    this.lastVerdict = undefined;
+    this.ui.showVerdict?.(undefined);
+  }
+
   /**
    * Submit the current query. Blank queries are a no-op (returns
    * undefined). Unexpected engine failures (crashed worker etc.) reject —

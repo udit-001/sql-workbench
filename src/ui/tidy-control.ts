@@ -3,6 +3,7 @@ import type { SqlEditor } from "./sql-editor";
 
 export interface TidyControlOptions {
   button: HTMLButtonElement;
+  label: HTMLElement;
   note: HTMLElement;
   editor: SqlEditor;
 }
@@ -17,7 +18,7 @@ const TITLE = "Put each part of the query on its own line and uppercase keywords
 const UNDO_TITLE = "Restore the query text from before you tidied it.";
 
 export function createTidyControl(options: TidyControlOptions): TidyControl {
-  const { button, note, editor } = options;
+  const { button, label, note, editor } = options;
   let undoValue: string | null = null;
 
   function setNote(message: string): void {
@@ -27,7 +28,7 @@ export function createTidyControl(options: TidyControlOptions): TidyControl {
 
   function render(): void {
     const undoable = undoValue !== null;
-    button.textContent = undoable ? UNDO_LABEL : LABEL;
+    label.textContent = undoable ? UNDO_LABEL : LABEL;
     button.title = undoable ? UNDO_TITLE : TITLE;
     button.disabled = !undoable && editor.value.trim().length === 0;
   }

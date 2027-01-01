@@ -386,6 +386,25 @@ button:active {
   border-bottom: 1px solid var(--wb-border);
   flex: none;
 }
+.ed-tools button,
+.top #reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ed-tools button svg,
+.top #reset-btn svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+}
+.top #reset-btn {
+  font-size: 0.75rem;
+  padding: 3px 8px;
+}
+.bench:not([data-mode="card"]) #card-reset-btn {
+  display: none;
+}
 /* problem slot (LEARN-236): prompt above the editor, verdict below.
    Both are additive: hidden unless a problem is set; card mode keeps
    them visible so embedded drills read prompt -> attempt -> verdict. */
@@ -469,14 +488,14 @@ button:active {
   opacity: 0.6;
   cursor: default;
 }
-.stop {
-  color: var(--wb-err);
-  border-color: var(--wb-err);
+.run[data-stopping] {
+  background: var(--wb-err);
+  color: #fff;
 }
-.stop:hover:not(:disabled) {
-  background: var(--wb-err-bg);
-  color: var(--wb-err-ink);
+.check[data-stopping] {
   border-color: var(--wb-err);
+  color: var(--wb-err);
+  background: var(--wb-err-bg);
 }
 .check[hidden] {
   display: none;
@@ -1410,6 +1429,7 @@ table.preview-table {
 .bench[data-mode="card"] .kbd-hint,
 .bench[data-mode="card"] .empty-state,
 .bench[data-mode="card"] #tidy-btn,
+.bench[data-mode="card"] #new-query-btn,
 .bench[data-mode="card"] #tidy-note {
   display: none !important;
 }
@@ -1418,7 +1438,7 @@ table.preview-table {
   border-bottom: 1px solid var(--wb-border);
 }
 /* Reset sits left of Run, matching the drill prototype's mini buttons */
-.bench[data-mode="card"] #reset-btn {
+.bench[data-mode="card"] #card-reset-btn {
   order: -1;
   font-size: 0.74rem;
   padding: 3px 8px;

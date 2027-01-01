@@ -77,9 +77,8 @@ linked by `queryId`.
 
 ## Stop, timeouts, and recovery
 
-A long-running query can be stopped with the **Stop** button:
-
-1. Stop aborts pending worker requests and terminates the worker.
+A long-running query can be stopped: while a Run or Check is in flight, its button becomes
+**Stop**; click it again to stop. Stopping:
 2. The bench restarts the worker, reloads the current dataset seed, restores saved CSV imports,
    and refreshes the schema.
 3. Because the in-memory database was destroyed, **data changes are discarded**; the status

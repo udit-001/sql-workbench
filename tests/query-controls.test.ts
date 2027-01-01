@@ -1,31 +1,42 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SqlEditor } from "../src/ui/sql-editor";
 import { createQueryControls } from "../src/ui/query-controls";
-import { FakeDocument, FakeElement } from "./import-dom";
+import { FakeDocument } from "./import-dom";
 
 function setup(options: { hasProblem?: boolean; modalOpen?: boolean } = {}) {
   const doc = new FakeDocument();
   const host = doc.createElement();
   const runButton = doc.createElement();
   const checkButton = doc.createElement();
-  const stopButton = doc.createElement();
   const run = vi.fn();
   const check = vi.fn();
   const stop = vi.fn();
   const editor = { value: "SELECT 1" } as unknown as SqlEditor;
+  const state = { active: null as "run" | "check" | null };
   const controls = createQueryControls({
     host: host as unknown as HTMLElement,
     editor,
     runButton: runButton as unknown as HTMLButtonElement,
     checkButton: checkButton as unknown as HTMLButtonElement,
-    stopButton: stopButton as unknown as HTMLButtonElement,
+    activeAction: () => state.active,
     isModalOpen: () => options.modalOpen ?? false,
     hasProblem: () => options.hasProblem ?? false,
     run,
     check,
     stop,
   });
-  return { controls, host, runButton, checkButton, stopButton, run, check, stop };
+  return {
+    controls,
+    host,
+    runButton,
+    checkButton,
+    run,
+    check,
+    stop,
+    setActive(action: "run" | "check" | null) {
+      state.active = action;
+    },
+  };
 }
 
 function keydown(overrides: Partial<KeyboardEvent> = {}): KeyboardEvent {
@@ -40,16 +51,27 @@ function keydown(overrides: Partial<KeyboardEvent> = {}): KeyboardEvent {
 }
 
 describe("query controls adapter", () => {
-  it("routes button clicks to run, check, and stop with the editor value", () => {
+  it("routes button clicks to run and check with the editor value", () => {
     const ctx = setup();
 
     ctx.runButton.click();
     ctx.checkButton.click();
-    ctx.stopButton.click();
 
     expect(ctx.run).toHaveBeenCalledWith("SELECT 1");
     expect(ctx.check).toHaveBeenCalledWith("SELECT 1");
+  });
+
+  it("stops the active action when its button is clicked again", () => {
+    const ctx = setup();
+    ctx.setActive("run");
+    ctx.runButton.click();
     expect(ctx.stop).toHaveBeenCalledOnce();
+    expect(ctx.run).not.toHaveBeenCalled();
+
+    ctx.setActive("check");
+    ctx.checkButton.click();
+    expect(ctx.stop).toHaveBeenCalledTimes(2);
+    expect(ctx.check).not.toHaveBeenCalled();
   });
 
   it("skips the check button when disabled", () => {
@@ -105,13 +127,25 @@ describe("query controls adapter", () => {
     expect(event.preventDefault).not.toHaveBeenCalled();
   });
 
+  it("ignores shortcuts while a query is running", () => {
+    const ctx = setup({ hasProblem: true });
+    ctx.setActive("run");
+    const event = keydown();
+
+    ctx.host.dispatch("keydown", event);
+
+    expect(ctx.run).not.toHaveBeenCalled();
+    expect(ctx.check).not.toHaveBeenCalled();
+    expect(ctx.stop).not.toHaveBeenCalled();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
   it("removes every listener on dispose", () => {
     const ctx = setup();
     ctx.controls.dispose();
 
     ctx.runButton.click();
     ctx.checkButton.click();
-    ctx.stopButton.click();
     ctx.host.dispatch("keydown", keydown());
 
     expect(ctx.run).not.toHaveBeenCalled();

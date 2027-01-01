@@ -194,6 +194,20 @@ describe("Bench run path (exploration)", () => {
     expect(verdicts[verdicts.length - 1]).toEqual({ outcome: "pass" });
   });
 
+  it("clears the verdict so the next Run does not revive it as stale", async () => {
+    const engine = new FakeEngine(() => okOutcome({ columns: ["title"], rows: [["The Pragmatic Programmer"]] }));
+    const { ui, verdicts } = recordingUi();
+    const bench = new Bench(engine, ui);
+    bench.setProblem(problem);
+    await bench.check("SELECT title FROM books");
+    expect(verdicts[verdicts.length - 1]).toEqual({ outcome: "pass" });
+
+    bench.clearVerdict();
+    expect(verdicts[verdicts.length - 1]).toBeUndefined();
+    await bench.submit("SELECT 'another'");
+    expect(verdicts[verdicts.length - 1]).toBeUndefined();
+  });
+
   it("clears a stale verdict when no problem is loaded for the next Check", async () => {
     const engine = new FakeEngine(() => okOutcome({ columns: ["title"], rows: [["The Pragmatic Programmer"]] }));
     const { ui, verdicts } = recordingUi();

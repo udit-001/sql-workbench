@@ -35,6 +35,10 @@ describe("BENCH_TEMPLATE contracts", () => {
     expect(BENCH_TEMPLATE).toContain('id="tidy-note"');
   });
 
+  it("provides a New query button in the editor tools", () => {
+    expect(BENCH_TEMPLATE).toContain('id="new-query-btn"');
+  });
+
   it("marks the table preview as a labelled dialog with its wiring ids", () => {
     const previewAt = BENCH_TEMPLATE.indexOf('id="preview-overlay"');
     expect(previewAt).toBeGreaterThan(BENCH_TEMPLATE.indexOf('id="confirm-overlay"'));

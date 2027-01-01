@@ -68,6 +68,12 @@ History. After a rewrite the button becomes **Undo tidy** until the learner edit
 already tidy input is left alone, and invalid syntax leaves the text untouched with a note naming
 the line and column. Tidy SQL is available in full mode only.
 
+## New query
+
+**New query** empties the editor and clears the results, the saved draft, and any Check verdict so
+you can start fresh. It keeps your dataset, imported tables, and journal, and is disabled when the
+editor is empty and no results are shown. New query is available in full mode only.
+
 ## A practice journal
 
 Every run, check, reset, import, and imported-table removal can be recorded as a journal event.

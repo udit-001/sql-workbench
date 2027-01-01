@@ -27,12 +27,14 @@ interface MockContext {
     setRunning: MockFn;
     showOutcome: MockFn;
     showVerdict: MockFn;
+    activeAction: MockFn;
   };
   editor: {
     value: string;
     baseline: string;
     modified: boolean;
     setValue: MockFn;
+    clear: MockFn;
     replaceText: MockFn;
     restoreDraft: MockFn;
     refreshHighlight: MockFn;
@@ -192,7 +194,7 @@ function okRunOutcome() {
   };
 }
 
-function setup(opts: MountOptions = {}) {
+function setup(opts: MountOptions = {}, editorValue = "") {
   const elements = new Map<string, ReturnType<typeof fakeElement>>();
   const element = (id: string) => {
     let el = elements.get(id);
@@ -241,12 +243,14 @@ function setup(opts: MountOptions = {}) {
       setRunning: vi.fn(),
       showOutcome: vi.fn(),
       showVerdict: vi.fn(),
+      activeAction: vi.fn(() => null),
     },
     editor: {
-      value: "",
+      value: editorValue,
       baseline: "",
       modified: false,
       setValue: vi.fn(),
+      clear: vi.fn(),
       replaceText: vi.fn(),
       restoreDraft: vi.fn(),
       refreshHighlight: vi.fn(),
@@ -389,14 +393,27 @@ describe("bench session", () => {
     expect(ctx.engine.load).toHaveBeenLastCalledWith([]);
   });
 
+  it("wires New query to clear the editor, results, and verdict", () => {
+    const { element, ctx } = setup({}, "SELECT 1");
+
+    element("new-query-btn").click();
+
+    expect(ctx.editor.clear).toHaveBeenCalledOnce();
+    expect(ctx.ui.clearResults).toHaveBeenCalledOnce();
+    expect(ctx.ui.showVerdict).toHaveBeenCalledWith(undefined);
+    expect(ctx.ui.setStatus).toHaveBeenCalledWith("Ready for a new query");
+    expect(element("editor").focus).toHaveBeenCalled();
+  });
+
   it("clears the dirty state when recovery re-seeds the engine", async () => {
     const { session, ctx, element } = setup();
     await session.boot();
     await session.run("DELETE FROM t");
     expect(element("reset-btn").disabled).toBe(false);
     vi.clearAllMocks();
+    ctx.ui.activeAction.mockReturnValue("run");
 
-    element("stop-btn").click();
+    element("run-btn").click();
     await until(() =>
       ctx.ui.setBlocked.mock.calls.some((call: unknown[]) => call[0] === false),
     );
@@ -424,8 +441,9 @@ describe("bench session", () => {
     const { session, ctx, element } = setup();
     await session.boot();
     vi.clearAllMocks();
+    ctx.ui.activeAction.mockReturnValue("run");
 
-    element("stop-btn").click();
+    element("run-btn").click();
     await until(
       () =>
         ctx.engine.respawn.mock.calls.length > 0 &&

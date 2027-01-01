@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createTidyControl } from "../src/ui/tidy-control";
 import type { EditorChangeOrigin, SqlEditor } from "../src/ui/sql-editor";
-import { FakeDocument, type FakeElement } from "./import-dom";
+import { FakeDocument } from "./import-dom";
 
 function setup(initial: string) {
   const doc = new FakeDocument();
   const button = doc.createElement();
+  const label = doc.createElement();
   const note = doc.createElement();
   const listeners = new Set<(origin: EditorChangeOrigin) => void>();
   const state = { value: initial };
@@ -24,11 +25,13 @@ function setup(initial: string) {
   } as unknown as SqlEditor;
   const control = createTidyControl({
     button: button as unknown as HTMLButtonElement,
+    label: label as unknown as HTMLElement,
     note: note as unknown as HTMLElement,
     editor,
   });
   return {
     button,
+    label,
     note,
     editor,
     setValue(next: string) {
@@ -49,25 +52,25 @@ describe("tidy control", () => {
     ctx.button.click();
 
     expect(ctx.editor.value).toBe("SELECT\n  *\nFROM\n  customers\nWHERE\n  a = 1");
-    expect(ctx.button.textContent).toBe("Undo tidy");
+    expect(ctx.label.textContent).toBe("Undo tidy");
     expect(ctx.button.title).toBe("Restore the query text from before you tidied it.");
     expect(ctx.note.textContent).toBe("Tidied SQL");
 
     ctx.button.click();
 
     expect(ctx.editor.value).toBe("select * from customers where a = 1");
-    expect(ctx.button.textContent).toBe("Tidy SQL");
+    expect(ctx.label.textContent).toBe("Tidy SQL");
     expect(ctx.note.textContent).toBe("Restored your query");
   });
 
   it("drops the undo option once the learner edits the text", () => {
     const ctx = setup("select * from customers");
     ctx.button.click();
-    expect(ctx.button.textContent).toBe("Undo tidy");
+    expect(ctx.label.textContent).toBe("Undo tidy");
 
     ctx.edit("select * from orders");
 
-    expect(ctx.button.textContent).toBe("Tidy SQL");
+    expect(ctx.label.textContent).toBe("Tidy SQL");
     expect(ctx.note.textContent).toBe("");
     ctx.button.click();
     expect(ctx.editor.value).toBe("SELECT\n  *\nFROM\n  orders");
@@ -79,7 +82,7 @@ describe("tidy control", () => {
     ctx.button.click();
 
     expect(ctx.editor.value).toBe("SELECT\n  1");
-    expect(ctx.button.textContent).toBe("Tidy SQL");
+    expect(ctx.label.textContent).toBe("Tidy SQL");
     expect(ctx.note.textContent).toBe("SQL is already tidy");
   });
 
@@ -90,7 +93,7 @@ describe("tidy control", () => {
     ctx.button.click();
 
     expect(ctx.editor.value).toBe(broken);
-    expect(ctx.button.textContent).toBe("Tidy SQL");
+    expect(ctx.label.textContent).toBe("Tidy SQL");
     expect(ctx.note.textContent).toBe(
       "Couldn't tidy SQL — check the SQL near line 1, column 27, then try again.",
     );

@@ -20,6 +20,7 @@ import { createDatasetControls } from "../ui/dataset-controls";
 import { DomUi } from "../ui/dom-ui";
 import { createEmptyStateView } from "../ui/empty-state-view";
 import { createJournalPanel } from "../ui/journal-panel";
+import { createNewQueryControl } from "../ui/new-query-control";
 import { createProblemSlot } from "../ui/problem-slot";
 import { createQueryControls } from "../ui/query-controls";
 import { createSchemaView } from "../ui/schema-view";
@@ -52,9 +53,9 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
 
   const editorTextarea = $<HTMLTextAreaElement>("editor");
   const resetButton = $<HTMLButtonElement>("reset-btn");
+  const newQueryButton = $<HTMLButtonElement>("new-query-btn");
   const runButton = $<HTMLButtonElement>("run-btn");
   const checkButton = $<HTMLButtonElement>("check-btn");
-  const stopButton = $<HTMLButtonElement>("stop-btn");
 
   const emptyStateView = createEmptyStateView(host, $("empty-state"));
   const editor = createSqlEditor(
@@ -64,9 +65,12 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
   );
   const tidyControl = createTidyControl({
     button: $<HTMLButtonElement>("tidy-btn"),
+    label: $("tidy-label"),
     note: $("tidy-note"),
     editor,
   });
+  let resultsPresent = false;
+  let syncNewQuery: () => void = () => {};
   const ui = new DomUi(
     runButton,
     $("results"),
@@ -74,14 +78,27 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     $("verdict"),
     () => schema.context(),
     checkButton,
-    stopButton,
-    (present) => emptyStateView.setResultsPresent(present),
+    (present) => {
+      resultsPresent = present;
+      emptyStateView.setResultsPresent(present);
+      syncNewQuery();
+    },
     $("results-export-slot"),
     () => editor.value.trim().length > 0,
   );
   ui.setBlocked(true);
   const disposeEditorChange = editor.onChange(() => ui.syncAvailability());
   const bench = new Bench(engine, ui);
+  const newQueryControl = createNewQueryControl({
+    button: newQueryButton,
+    editor,
+    hasResults: () => resultsPresent,
+    clearResults: () => ui.clearResults(),
+    clearVerdict: () => bench.clearVerdict(),
+    setStatus: (message) => ui.setStatus(message),
+    focusEditor: () => editorTextarea.focus(),
+  });
+  syncNewQuery = newQueryControl.sync;
   const problem = createProblemSlot({
     bench,
     promptElement: $("problem-prompt"),
@@ -233,7 +250,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
     editor,
     runButton,
     checkButton,
-    stopButton,
+    activeAction: () => ui.activeAction(),
     isModalOpen: () => imports.isModalOpen(),
     hasProblem: () => problem.current() !== null,
     run: (sql) => void query.run(sql).catch(() => {}),
@@ -244,6 +261,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
   const datasetControls = createDatasetControls({
     datasetChip: $("dataset-chip"),
     resetButton,
+    cardResetButton: $<HTMLButtonElement>("card-reset-btn"),
     emptyLoadButton: $("empty-load-sample"),
     onReset: () => void data.reset(),
     onEmptyLoad: () => {
@@ -340,6 +358,7 @@ export function createBenchSession(options: BenchSessionOptions): BenchSession {
       drafts.dispose();
       disposeEditorChange();
       tidyControl.dispose();
+      newQueryControl.dispose();
       queryControls.dispose();
       datasetControls.dispose();
       views.dispose();
