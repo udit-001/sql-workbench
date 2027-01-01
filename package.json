@@ -5,13 +5,13 @@
   "type": "module",
   "description": "Zero-install browser SQL practice bench (LEARN-200)",
   "scripts": {
-    "dev": "vite",
+    "dev": "npm --prefix docs-site run dev",
+    "dev:component": "vite",
     "build": "tsc --noEmit && vite build && node scripts/check-artifact.mjs && node scripts/check-standalone.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "docs:install": "npm --prefix docs-site install",
-    "docs:dev": "npm --prefix docs-site run dev",
     "docs:build": "npm --prefix docs-site run build",
     "build:docs": "node scripts/build-pages.mjs && node scripts/check-docs.mjs && node scripts/check-standalone.mjs --built",
     "build:page": "SQL_WORKBENCH_TARGET=standalone vite build"

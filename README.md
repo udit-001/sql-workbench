@@ -163,8 +163,10 @@ Everything runs client-side: SQLite in memory, journal and the current dataset's
 
 ```sh
 npm install
-npm run dev             # localhost:5173
-npm test                # vitest
+npm --prefix docs-site install  # once, for the docs site
+npm run dev              # docs site, localhost:4321/sql-workbench/
+npm run dev:component    # component/standalone dev page, localhost:5173
+npm test                 # vitest
 npm run typecheck       # tsc --noEmit
 npm run build           # dist/ = standalone + single-file component + fixtures
 ```

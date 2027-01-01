@@ -31,7 +31,7 @@ npm run build     # tsc + vite build
 
 ## Pages & releases
 
-- `pages.yml` deploys the `docs-site/` site on every push to `main` — but it downloads the **latest released** `sql-workbench.js`. Component changes (`src/`) reach Pages only after a release; `docs-site/` changes ship on the push itself. `npm run build:docs` assembles the full site in `dist/` (`scripts/build-pages.mjs` builds `docs-site/` and merges the static export). Local docs server: `npm run docs:dev` (Astro, base `/sql-workbench/`).
+- `pages.yml` deploys the `docs-site/` site on every push to `main` — but it downloads the **latest released** `sql-workbench.js`. Component changes (`src/`) reach Pages only after a release; `docs-site/` changes ship on the push itself. `npm run build:docs` assembles the full site in `dist/` (`scripts/build-pages.mjs` builds `docs-site/` and merges the static export). Local docs server: `npm run dev` (Astro, base `/sql-workbench/`); component/standalone dev page: `npm run dev:component` (Vite).
 - `release.yml` (push a `v*` tag) runs the verify loop, builds the single file, and attaches it to the release. `dist/sql-workbench.js` is tracked because jsDelivr serves the repo tree — release commits include it.
 
 ## Conventions

@@ -6,7 +6,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 - Launch the servers and set `VERIFY_URL`, `DOCS_URL`, `ART`, `AGENT_BROWSER_SESSION` as in the skill's Launch section; `scripts/doctor.mjs` passes.
 - Every run uses its own dev-server ports (standalone 4310, docs 4331) and its own agent-browser session. The session is a fresh browser profile, so localStorage and IndexedDB start empty.
-- `$DOCS_URL` is the ReallySimpleDocs docs site (`docs-site/`, Astro, base `/sql-workbench/`) served by `npm run docs:dev`; its landing and docs pages embed workbench demos and its `/playground/` route hosts the standalone playground inside the site layout; both fetch `/sql-workbench/fixtures/<slug>.json`. `/sql-workbench/standalone.html` redirects to `/playground/`. The root Vite `index.html` + `src/docs.ts` on `$VERIFY_URL` is legacy; `$VERIFY_URL/standalone.html` is the dev standalone page used by the standalone recipes.
+- `$DOCS_URL` is the ReallySimpleDocs docs site (`docs-site/`, Astro, base `/sql-workbench/`) served by `npm run dev`; its landing and docs pages embed workbench demos and its `/playground/` route hosts the standalone playground inside the site layout; both fetch `/sql-workbench/fixtures/<slug>.json`. `/sql-workbench/standalone.html` redirects to `/playground/`. The root Vite `index.html` + `src/docs.ts` on `$VERIFY_URL` is legacy; `$VERIFY_URL/standalone.html` is the dev standalone page used by the standalone recipes.
 - Default seed fixtures from `public/fixtures/` (the app fetch resolves relative to the page root):
   - `bookshop`: tables `authors` (28 rows) and `books` (64 rows).
   - `ecommerce`: tables `customers` (6), `products` (4), `orders` (10), `order_items` (12).

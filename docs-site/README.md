@@ -10,7 +10,7 @@ Run from the repository root:
 
 ```sh
 npm --prefix docs-site install   # once
-npm run docs:dev                 # http://localhost:4321/sql-workbench/
+npm run dev                      # http://localhost:4321/sql-workbench/
 npm run docs:build               # build docs-site/dist + synced public assets
 ```
 

@@ -25,11 +25,11 @@ mkdir -p "$ART"
 Start the standalone dev server and the docs (Astro + ReallySimpleDocs) dev server as tracked processes:
 
 ```sh
-npm run dev -- --host 127.0.0.1 --port "$PORT" --strictPort
-npm run docs:dev -- -- --host 127.0.0.1 --port "$DOCS_PORT" --ignore-lock
+npm run dev:component -- --host 127.0.0.1 --port "$PORT" --strictPort
+npm run dev -- -- --host 127.0.0.1 --port "$DOCS_PORT" --ignore-lock
 ```
 
-`docs:dev` first runs the asset sync (builds the standalone bundle and stages `sql-workbench.js`, fixtures, and `standalone.html` in `docs-site/public/`) and then `astro dev`. The second `--` forwards the flags through the nested npm script; `--ignore-lock` keeps `astro dev` in the foreground (it auto-backgrounds when it detects an agent) and skips its lock file.
+`npm run dev` first runs the asset sync (builds the standalone bundle and stages `sql-workbench.js`, fixtures, and `standalone.html` in `docs-site/public/`) and then `astro dev`. The second `--` forwards the flags through the nested npm script; `--ignore-lock` keeps `astro dev` in the foreground (it auto-backgrounds when it detects an agent) and skips its lock file.
 
 In pi use the `process` tool: name the standalone server `verify-sqlwb-$RUN_ID` and the docs server `verify-sqlwb-docs-$RUN_ID`. In a plain shell append `&` and record PIDs. Done when the doctor check passes; poll it for up to 20 s. Drive only the instances this run started.
 
