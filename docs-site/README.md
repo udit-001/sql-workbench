@@ -35,14 +35,19 @@ Astro page (generated files are gitignored). The playground route lives at
 `src/pages/playground.astro` and loads `standalone.js`. Docs code never imports
 from `src/`.
 
-## Content and plugins
+## Content and site wiring
 
-- Content lives in `src/content/docs/`.
-- `starlight-llms-txt` publishes `/llms.txt`, `/llms-full.txt`, and
-  `/llms-small.txt`.
-- `starlight-llm-actions` adds the Page Actions dropdown and per-page
-  `/<slug>.md` routes with `renderMarkdown: "simple"` and `linkAlternate: true`.
-- `src/plugins/base-links.mjs` prefixes root-relative Markdown links with the
-  `/sql-workbench/` base path.
-- `scripts/check-docs.mjs` at the root guards API drift, broken links, assets,
-  and search/llms output.
+- Content lives in `docs-site/docs/` (Markdown/MDX); navigation lives in
+  `docs-site/docs/docs.json`.
+- `astro.config.mjs` mounts ReallySimpleDocs at the `/sql-workbench/` base with
+  custom `Head`, `SidebarHeader`, and `ContentHeader` components.
+  `src/integrations/rsd-base.mjs` adapts RSD to that base: it strips the base
+  from injected route patterns and restores it on the llms.txt link.
+- `src/pages/playground.astro` hosts the standalone playground inside the site
+  layout; `src/components/WorkbenchDemo.astro` embeds benches in docs pages;
+  `src/layouts/PageLayout.astro` is the shared chrome for landing, 404, and
+  playground.
+- ReallySimpleDocs generates the search index, `/llms.txt`, `/llms-full.txt`,
+  and per-page `<slug>.md` exports.
+- `scripts/check-docs.mjs` at the root guards API drift, navigation, broken
+  links, assets, and search/llms output.

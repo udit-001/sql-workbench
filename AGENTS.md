@@ -20,7 +20,7 @@ npm run build     # tsc + vite build
 - **Mount seam** (`src/app.ts`) — `mount(host, opts)` adapts the host (template, theme, keyboard chrome) and delegates to `createBenchSession()` (`src/app/bench-session.ts`), which owns module wiring and boot; `<sql-workbench>` (`sql-workbench.ts`) is the drop-in element wrapping it in a shadow root. Element ids are the contract between `BENCH_TEMPLATE` and `mount()`: a missing id throws at mount. `src/ui/` surface modules and `src/app/` controllers sit behind the session — no wiring outside it.
 - **Theme contract** (`bench-kit/theme.ts`, LEARN-224) — the shared `pharos_theme` key holds the host's mode. Embedded benches read it and never write it; standalone chrome persists through `persistSharedTheme`. The embed surface relays exactly one message, `{ type: "theme", theme: "dark" | "light" }` — new embed behavior extends `theme.ts` so the contract stays in one place.
 - `docs-site/` — the Pages documentation site: Astro + ReallySimpleDocs. Content lives in `docs-site/docs/` (Markdown/MDX) with navigation in `docs-site/docs/docs.json`; `src/integrations/rsd-base.mjs` adapts RSD to the `/sql-workbench/` base path, and `scripts/check-docs.mjs` enforces the API-drift, navigation, and built-link contracts.
-- `src/docs.ts` — Pages-only page chrome (copy buttons, URL params, header theme toggle, mobile section menu). Marker elements in `index.html` are its contract: scope guards keep it inert when a marker is missing, and a contract mismatch warns rather than shipping silent breakage.
+- `src/docs.ts` — chrome for the root Vite demo page (`index.html`): copy buttons, URL params, header theme toggle, mobile section menu. The root page is a local/legacy surface, not deployed; the Pages site lives in `docs-site/`. Marker elements in `index.html` are its contract: scope guards keep it inert when a marker is missing, and a contract mismatch warns rather than shipping silent breakage.
 
 ## Standing constraints
 
@@ -31,7 +31,7 @@ npm run build     # tsc + vite build
 
 ## Pages & releases
 
-- `pages.yml` deploys the docs site on every push to `main` — but it downloads the **latest released** `sql-workbench.js`. Component changes (`app.ts`, `bench-kit/`, `ui/`) reach the Pages site only after a release; docs changes (`docs.ts`, `index.html`) ship on the push itself. `npm run build:docs` assembles `dist/` (`scripts/build-pages.mjs` string-matches the dev script entries in `index.html` — drift throws). Local check: `npm run build:docs`, then `npx vite preview`.
+- `pages.yml` deploys the `docs-site/` site on every push to `main` — but it downloads the **latest released** `sql-workbench.js`. Component changes (`src/`) reach Pages only after a release; `docs-site/` changes ship on the push itself. `npm run build:docs` assembles the full site in `dist/` (`scripts/build-pages.mjs` builds `docs-site/` and merges the static export). Local docs server: `npm run docs:dev` (Astro, base `/sql-workbench/`).
 - `release.yml` (push a `v*` tag) runs the verify loop, builds the single file, and attaches it to the release. `dist/sql-workbench.js` is tracked because jsDelivr serves the repo tree — release commits include it.
 
 ## Conventions
