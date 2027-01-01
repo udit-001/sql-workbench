@@ -32,8 +32,6 @@ cpSync(join(DIST, "sql-workbench.js"), join(PUBLIC, "sql-workbench.js"));
 cpSync(join(DIST, "standalone.js"), join(PUBLIC, "standalone.js"));
 cpSync(join(ROOT, "public", "og-image.png"), join(PUBLIC, "og-image.png"));
 
-// The old /standalone.html URL redirects to the Astro playground route; the
-// script keeps ?dataset= and hash intact when navigation is script-driven.
 const redirect = `<!doctype html>
 <html lang="en">
   <head>

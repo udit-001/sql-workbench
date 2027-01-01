@@ -125,25 +125,19 @@ try {
   fail("docs redirect", `unreachable: ${err.message}`);
 }
 
-for (const slug of ["bookshop", "ecommerce"]) {
-  try {
-    const fixture = await fetchJson(new URL(`fixtures/${slug}.json`, parsed));
-    if (fixture.status !== 200) fail(`fixture ${slug}`, `HTTP ${fixture.status}`);
-    else if (fixture.parsed?.id !== slug) fail(`fixture ${slug}`, `id is ${JSON.stringify(fixture.parsed?.id)}`);
-    else pass(`fixture ${slug}`, "served and parseable");
-  } catch (err) {
-    fail(`fixture ${slug}`, err.message);
-  }
-}
-
-for (const slug of ["bookshop", "ecommerce"]) {
-  try {
-    const fixture = await fetchJson(new URL(`fixtures/${slug}.json`, docsBase));
-    if (fixture.status !== 200) fail(`docs fixture ${slug}`, `HTTP ${fixture.status}`);
-    else if (fixture.parsed?.id !== slug) fail(`docs fixture ${slug}`, `id is ${JSON.stringify(fixture.parsed?.id)}`);
-    else pass(`docs fixture ${slug}`, "served and parseable");
-  } catch (err) {
-    fail(`docs fixture ${slug}`, err.message);
+for (const [label, base] of [
+  ["", parsed],
+  ["docs ", docsBase],
+]) {
+  for (const slug of ["bookshop", "ecommerce"]) {
+    try {
+      const fixture = await fetchJson(new URL(`fixtures/${slug}.json`, base));
+      if (fixture.status !== 200) fail(`${label}fixture ${slug}`, `HTTP ${fixture.status}`);
+      else if (fixture.parsed?.id !== slug) fail(`${label}fixture ${slug}`, `id is ${JSON.stringify(fixture.parsed?.id)}`);
+      else pass(`${label}fixture ${slug}`, "served and parseable");
+    } catch (err) {
+      fail(`${label}fixture ${slug}`, err.message);
+    }
   }
 }
 
