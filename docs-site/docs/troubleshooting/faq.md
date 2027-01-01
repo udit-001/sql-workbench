@@ -5,7 +5,7 @@ description: Short answers about hosting, privacy, frameworks, grading, standalo
 
 ## Is there a full SQL environment I can use right now?
 
-Yes. The [standalone playground](https://udit-001.github.io/sql-workbench/standalone.html) opens a
+Yes. The [standalone playground](https://udit-001.github.io/sql-workbench/playground/) opens a
 full-page bench with a dataset picker and saves state in the browser. It needs no install and no
 account. The docs site embeds the same component for examples.
 
@@ -90,4 +90,4 @@ artifacts: [GitHub Releases](https://github.com/udit-001/sql-workbench/releases)
 - [Common errors](/sql-workbench/troubleshooting/common-errors/)
 - [Dataset issues](/sql-workbench/troubleshooting/dataset-issues/)
 - [Import issues](/sql-workbench/troubleshooting/import-issues/)
-- [Open the standalone playground](https://udit-001.github.io/sql-workbench/standalone.html)
+- [Open the standalone playground](https://udit-001.github.io/sql-workbench/playground/)

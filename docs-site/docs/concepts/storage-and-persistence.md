@@ -35,9 +35,9 @@ not survive a reload.
 ## LocalStorage
 
 The shared `pharos_theme` key holds a host's theme mode (`system`, `light`, or `dark`) and is used
-by the theme resolution rules. Embedded benches read it and never write it. The standalone page
-owns the key and persists its header theme toggle there. Any other local storage use belongs to
-the host page or the docs site, not the component.
+by the theme resolution rules. Embedded benches read it and never write it. The playground page
+owns the key through the bench's own theme toggle and mirrors it into the site theme. Any other
+local storage use belongs to the host page or the docs site, not the component.
 
 ## Lifecycle matrix
 

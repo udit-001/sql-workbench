@@ -118,7 +118,7 @@ requires no backend. See [Data isolation](/sql-workbench/concepts/data-isolation
 
 ## Standalone playground
 
-The [standalone playground](https://udit-001.github.io/sql-workbench/standalone.html) is a
+The [standalone playground](https://udit-001.github.io/sql-workbench/playground/) is a
 full-page application built from the same bench implementation. It adds a dataset picker and
 URL-driven dataset selection on top of the component. Open it directly in a new tab; it is a
 separate experience from an embedded exercise.

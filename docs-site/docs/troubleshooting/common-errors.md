@@ -53,11 +53,11 @@ marks the data dirty on any potentially mutating attempt; use **Reset data** to 
 | `"test" attribute is not valid JSON` / missing | Malformed problem test. | Provide a JSON array of row arrays, e.g. `'[["Ada",2]]'`. |
 | `missing #id — BENCH_TEMPLATE out of sync` | Internal wiring failure. | Indicates a broken build; reinstall the released artifact. |
 
-## Page shows an empty dropdown (standalone)
+## Page shows an empty dropdown (playground)
 
-The standalone page loads `standalone.js`, which contains both the component and the dataset
-picker chrome. Loading `sql-workbench.js` directly on `standalone.html` leaves the picker empty.
-Use the deployed standalone page or the built `standalone.html` + `standalone.js` pair.
+The playground page loads `standalone.js`, which contains both the component and the dataset
+picker chrome. Loading `sql-workbench.js` directly on the playground page leaves the picker empty.
+Use the deployed `/sql-workbench/playground/` page or load the `standalone.js` bundle.
 
 ## Related
 

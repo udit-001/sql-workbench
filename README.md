@@ -6,7 +6,7 @@
 | --- | --- |
 | ![SQL Workbench, light theme](docs/screenshots/bench-light.png) | ![SQL Workbench, dark theme](docs/screenshots/bench-dark.png) |
 
-**Just want to practice?** [Open the standalone bench](https://udit-001.github.io/sql-workbench/standalone.html) — starts empty, bookmark it. Imported CSVs belong to the loaded dataset; switching datasets or clearing to no sample data discards them after confirmation and never replays them across datasets.
+**Just want to practice?** [Open the standalone bench](https://udit-001.github.io/sql-workbench/playground/) — starts empty, bookmark it. Imported CSVs belong to the loaded dataset; switching datasets or clearing to no sample data discards them after confirmation and never replays them across datasets.
 
 ## Quick start
 

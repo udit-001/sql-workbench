@@ -97,7 +97,7 @@ under the editor.
 
 > [!NOTE]
 > The standalone playground is also available at
-> [udit-001.github.io/sql-workbench/standalone.html](https://udit-001.github.io/sql-workbench/standalone.html)
+> [udit-001.github.io/sql-workbench/playground/](https://udit-001.github.io/sql-workbench/playground/)
 > if you want to try the full environment before embedding the component.
 
 ## Next steps

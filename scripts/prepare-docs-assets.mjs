@@ -1,13 +1,5 @@
 import { execFileSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40,16 +32,25 @@ cpSync(join(DIST, "sql-workbench.js"), join(PUBLIC, "sql-workbench.js"));
 cpSync(join(DIST, "standalone.js"), join(PUBLIC, "standalone.js"));
 cpSync(join(ROOT, "public", "og-image.png"), join(PUBLIC, "og-image.png"));
 
-const standaloneSource = readFileSync(join(ROOT, "standalone.html"), "utf8");
-const devEntry = '<script type="module" src="/src/main.ts"></script>';
-const prodEntry = '<script type="module" src="./standalone.js"></script>';
-if (!standaloneSource.includes(devEntry)) {
-  fail("standalone.html dev entry missing or drifted.");
-}
-writeFileSync(
-  join(PUBLIC, "standalone.html"),
-  standaloneSource.replace(devEntry, prodEntry),
-);
+// The old /standalone.html URL redirects to the Astro playground route; the
+// script keeps ?dataset= and hash intact when navigation is script-driven.
+const redirect = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SQL Workbench — Playground</title>
+    <link rel="canonical" href="https://udit-001.github.io/sql-workbench/playground/" />
+    <meta name="robots" content="noindex" />
+    <script>location.replace("./playground/" + location.search + location.hash);</script>
+    <meta http-equiv="refresh" content="0; url=./playground/" />
+  </head>
+  <body>
+    <p>This page moved to <a href="/sql-workbench/playground/">the playground</a>.</p>
+  </body>
+</html>
+`;
+writeFileSync(join(PUBLIC, "standalone.html"), redirect);
 
 cpSync(join(ROOT, "public", "fixtures"), join(PUBLIC, "fixtures"), {
   recursive: true,
@@ -61,4 +62,4 @@ if (existsSync(screenshots)) {
 }
 
 const size = (statSync(join(PUBLIC, "sql-workbench.js")).size / (1024 * 1024)).toFixed(2);
-console.log(`[docs assets] staged sql-workbench.js (${size} MB), standalone app, fixtures, screenshots`);
+console.log(`[docs assets] staged sql-workbench.js (${size} MB), standalone bundle, fixtures, screenshots`);

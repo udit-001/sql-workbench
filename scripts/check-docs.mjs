@@ -119,6 +119,7 @@ for (const required of [
   "index.html",
   "404.html",
   "standalone.html",
+  "playground/index.html",
   "standalone.js",
   "sql-workbench.js",
   "og-image.png",
@@ -137,14 +138,25 @@ for (const required of [
   if (!existsSync(join(DIST, required))) fail(`Missing build asset: dist/${required}`);
 }
 
-const standaloneHtml = existsSync(join(DIST, "standalone.html"))
+const redirectHtml = existsSync(join(DIST, "standalone.html"))
   ? read(join(DIST, "standalone.html"))
   : "";
-if (standaloneHtml && !standaloneHtml.includes('src="./standalone.js"')) {
-  fail("dist/standalone.html does not load ./standalone.js");
+if (redirectHtml && !redirectHtml.includes('http-equiv="refresh"')) {
+  fail("dist/standalone.html is not a redirect to the playground route");
 }
-if (standaloneHtml && !standaloneHtml.includes("standalone.js")) {
-  fail("dist/standalone.html missing standalone bundle reference");
+if (redirectHtml && !redirectHtml.includes("playground/")) {
+  fail("dist/standalone.html redirect does not target playground/");
+}
+
+const playgroundHtmlPath = join(DIST, "playground", "index.html");
+if (existsSync(playgroundHtmlPath)) {
+  const playgroundHtml = read(playgroundHtmlPath);
+  if (!playgroundHtml.includes("standalone.js")) {
+    fail("dist/playground/index.html does not load standalone.js");
+  }
+  if (!playgroundHtml.includes('id="dataset-picker"') || !playgroundHtml.includes("<sql-workbench")) {
+    fail("dist/playground/index.html is missing the dataset picker or sql-workbench element");
+  }
 }
 
 const llmsTxt = existsSync(join(DIST, "llms.txt")) ? read(join(DIST, "llms.txt")) : "";
@@ -177,7 +189,7 @@ if (existsSync(gradedHtmlPath)) {
   if (!gradedHtml.includes(`data-md-url="${BASE}guides/graded-exercises.md"`)) {
     fail("dist/guides/graded-exercises/index.html is missing the Copy page markdown URL");
   }
-  if (!gradedHtml.includes(`href="${BASE}standalone.html"`)) {
+  if (!gradedHtml.includes(`href="${BASE}playground/"`)) {
     fail("dist/guides/graded-exercises/index.html is missing the Open Playground link");
   }
   if (!gradedHtml.includes(`href="https://udit-001.github.io${BASE}llms.txt"`)) {
@@ -191,6 +203,9 @@ if (existsSync(gradedHtmlPath)) {
 const landingHtml = existsSync(join(DIST, "index.html")) ? read(join(DIST, "index.html")) : "";
 if (landingHtml && !landingHtml.includes("Real SQL. Right in your browser.")) {
   fail("dist/index.html is not the landing page");
+}
+if (landingHtml && !landingHtml.includes(`href="${BASE}playground/"`)) {
+  fail("dist/index.html is missing the playground link");
 }
 
 const htmlFiles = walk(DIST, (file) => file.endsWith(".html"));

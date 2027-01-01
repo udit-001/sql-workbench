@@ -1,6 +1,6 @@
 # SQL Workbench docs
 
-Astro Starlight site for [SQL Workbench](https://udit-001.github.io/sql-workbench/).
+Astro + ReallySimpleDocs site for [SQL Workbench](https://udit-001.github.io/sql-workbench/).
 It is a separate module from the component package and consumes only the public
 artifacts: `sql-workbench.js`, the standalone page bundle, fixtures, and screenshots.
 
@@ -29,9 +29,11 @@ released `sql-workbench.js` before running it.
 
 `scripts/prepare-docs-assets.mjs` is the only seam between the component package
 and these docs. It builds the standalone bundle, then copies `sql-workbench.js`,
-`standalone.html`/`standalone.js`, `fixtures/`, `og-image.png`, and screenshots
-into `docs-site/public/` (generated files are gitignored). Docs code never
-imports from `src/`.
+`standalone.js`, `fixtures/`, `og-image.png`, and screenshots into
+`docs-site/public/`, and writes a redirect `standalone.html` to the `/playground/`
+Astro page (generated files are gitignored). The playground route lives at
+`src/pages/playground.astro` and loads `standalone.js`. Docs code never imports
+from `src/`.
 
 ## Content and plugins
 

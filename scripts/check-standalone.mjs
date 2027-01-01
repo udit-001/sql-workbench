@@ -79,7 +79,7 @@ console.log(`standalone page ok: ${ladder.length} datasets in the ladder, ?datas
 
 if (BUILT) {
   const url = (rel) => new URL(`../${rel}`, import.meta.url);
-  const distPage = readFileSync(url("dist/standalone.html"), "utf8");
+  const distPage = readFileSync(url("dist/playground/index.html"), "utf8");
   const bundlePath = url("dist/standalone.js");
   if (!existsSync(bundlePath)) {
     console.error("standalone page check failed:\n  - dist/standalone.js was not built");
@@ -89,8 +89,13 @@ if (BUILT) {
   const problems = [];
   // The page must load the page bundle, and the page bundle must contain
   // the page chrome. Either half missing is the bug that shipped.
-  if (!distPage.includes('src="./standalone.js"')) {
-    problems.push('dist/standalone.html does not load ./standalone.js');
+  if (!/<script[^>]+type="module"[^>]+src="[^"]*standalone\.js"|<script[^>]+src="[^"]*standalone\.js"[^>]+type="module"/.test(distPage)) {
+    problems.push("dist/playground/index.html does not load standalone.js as a module script");
+  }
+  for (const marker of ['id="dataset-picker"', "<sql-workbench"]) {
+    if (!distPage.includes(marker)) {
+      problems.push(`dist/playground/index.html is missing ${marker}`);
+    }
   }
   for (const marker of ["dataset-picker", "No sample data"]) {
     if (!bundle.includes(marker)) {
@@ -102,5 +107,5 @@ if (BUILT) {
     for (const p of problems) console.error(`  - ${p}`);
     process.exit(1);
   }
-  console.log("standalone artifact ok: dist/standalone.js carries the picker chrome");
+  console.log("standalone artifact ok: dist/playground/ loads the picker bundle");
 }

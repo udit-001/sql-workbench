@@ -100,7 +100,7 @@ The available parts are listed in [CSS parts](/sql-workbench/reference/css-parts
   properties, and `::part()`. Descendant selectors like `sql-workbench .editor` do nothing.
 - The internal header theme toggle is part of the component; in card mode the top bar is hidden,
   so the host page controls the theme.
-- The standalone page header has its own theme toggle in addition to the bench toggle.
+- The playground page's site header omits the theme toggle; the bench's own header toggle is the control.
 
 ## Related
 

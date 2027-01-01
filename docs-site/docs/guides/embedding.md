@@ -139,4 +139,4 @@ layout and isolated from other benches on the same page.
 - [Card mode](/sql-workbench/guides/card-mode/)
 - [Customizing appearance](/sql-workbench/guides/customizing-appearance/)
 - [JavaScript methods](/sql-workbench/reference/methods/)
-- [Open the standalone playground](https://udit-001.github.io/sql-workbench/standalone.html)
+- [Open the standalone playground](https://udit-001.github.io/sql-workbench/playground/)

@@ -8,9 +8,19 @@ interface Props {
   title: string;
   description: string;
   noindex?: boolean;
+  fullBleed?: boolean;
+  baseHref?: string;
+  showThemeToggle?: boolean;
 }
 
-const { title, description, noindex = false } = Astro.props;
+const {
+  title,
+  description,
+  noindex = false,
+  fullBleed = false,
+  baseHref,
+  showThemeToggle = true,
+} = Astro.props;
 const base = import.meta.env.BASE_URL;
 const siteOrigin = "https://udit-001.github.io";
 const canonical = new URL(Astro.url.pathname, siteOrigin).href;
@@ -20,6 +30,7 @@ const canonical = new URL(Astro.url.pathname, siteOrigin).href;
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    {baseHref && <base href={baseHref} />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -35,39 +46,47 @@ const canonical = new URL(Astro.url.pathname, siteOrigin).href;
     <ThemeInit />
     <script is:inline src={basecoatJsUrl}></script>
   </head>
-  <body class="min-h-screen bg-background text-foreground">
+  <body class={fullBleed ? "flex h-dvh flex-col bg-background text-foreground" : "min-h-screen bg-background text-foreground"}>
     <header class="sticky top-0 z-30 border-b bg-background">
-      <div class="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4">
-        <a href={base} class="btn" data-variant="ghost" data-size="sm">
-          <img src={withBase("favicon.svg")} alt="" class="size-5" />
-          <span class="font-semibold">SQL Workbench</span>
-        </a>
-        <nav class="flex items-center gap-2">
+      <div class="flex h-14 w-full items-center justify-between gap-4 px-4">
+        <div class="flex min-w-0 items-center gap-3">
+          <a href={base} class="btn shrink-0" data-variant="ghost" data-size="sm">
+            <img src={withBase("favicon.svg")} alt="" class="size-5" />
+            <span class="font-semibold">SQL Workbench</span>
+          </a>
+          <slot name="header-start" />
+        </div>
+        <nav class="flex shrink-0 items-center gap-2">
           <a class="btn" data-variant="ghost" data-size="sm" href={withBase("getting-started/installation/")}>Docs</a>
           <a class="btn" data-variant="ghost" data-size="sm" href="https://github.com/udit-001/sql-workbench" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a class="btn" data-variant="outline" data-size="sm" href={withBase("standalone.html")} target="_blank" rel="noopener noreferrer">Open Playground</a>
-          <button
-            type="button"
-            aria-label="Toggle dark mode"
-            data-tooltip="Toggle dark mode"
-            data-side="bottom"
-            data-align="end"
-            onclick="window.basecoat?.theme.toggle()"
-            class="btn"
-            data-variant="ghost"
-            data-size="icon-sm"
-          >
-            <span class="hidden dark:block">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg>
-            </span>
-            <span class="block dark:hidden">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
-            </span>
-          </button>
+          {!fullBleed && (
+            <a class="btn" data-variant="outline" data-size="sm" href={withBase("playground/")}>Open Playground</a>
+          )}
+          {showThemeToggle && (
+            <button
+              type="button"
+              aria-label="Toggle dark mode"
+              data-tooltip="Toggle dark mode"
+              data-side="bottom"
+              data-align="end"
+              onclick="window.basecoat?.theme.toggle()"
+              class="btn"
+              data-variant="ghost"
+              data-size="icon-sm"
+            >
+              <span class="hidden dark:block">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg>
+              </span>
+              <span class="block dark:hidden">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+              </span>
+            </button>
+          )}
         </nav>
       </div>
+      <slot name="header-note" />
     </header>
-    <main class="mx-auto w-full max-w-5xl px-4">
+    <main class={fullBleed ? "flex min-h-0 w-full flex-1 flex-col" : "mx-auto w-full max-w-5xl px-4"}>
       <slot />
     </main>
   </body>
